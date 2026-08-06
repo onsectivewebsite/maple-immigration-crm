@@ -1,8 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { AppointmentStatus, Channel } from '@prisma/client';
+import {
+  AppointmentStatus,
+  Channel,
+  ConsultationType,
+  ContactStatus,
+  PaymentStatus,
+  TriggerType,
+} from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ActivityService } from '../../common/audit/activity.service';
+import { DomainEventsService } from '../../common/events/domain-events.service';
 import { CommunicationsService } from '../communications/communications.service';
 import { CreateAppointmentDto, UpdateAppointmentDto } from './dto/appointments.dto';
 
@@ -11,10 +19,14 @@ export class AppointmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly activity: ActivityService,
+    private readonly events: DomainEventsService,
     private readonly communications: CommunicationsService,
   ) {}
 
-  async list(tenantId: string, filters: { from?: string; to?: string; hostId?: string; contactId?: string }) {
+  async list(
+    tenantId: string,
+    filters: { from?: string; to?: string; hostId?: string; contactId?: string },
+  ) {
     return this.prisma.forTenant(tenantId).appointment.findMany({
       where: {
         hostId: filters.hostId,
@@ -60,9 +72,21 @@ export class AppointmentsService {
   }
 
   async create(tenantId: string, dto: CreateAppointmentDto, actorId: string | null) {
+    const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    const consultationType = dto.consultationType ?? ConsultationType.FREE;
+    const feeCents =
+      consultationType === ConsultationType.PAID
+        ? (dto.feeCents ?? tenant.consultationFeeCents)
+        : 0;
     const appointment = await this.prisma.forTenant(tenantId).appointment.create({
       data: {
         tenantId,
+        consultationType,
+        feeCents,
+        paymentStatus:
+          consultationType === ConsultationType.PAID
+            ? PaymentStatus.PENDING
+            : PaymentStatus.NOT_REQUIRED,
         title: dto.title,
         startsAt: new Date(dto.startsAt),
         endsAt: new Date(dto.endsAt),
@@ -82,8 +106,16 @@ export class AppointmentsService {
         entityType: 'contact',
         entityId: appointment.contactId,
         action: 'appointment_scheduled',
-        summary: `${appointment.title} on ${appointment.startsAt.toISOString().slice(0, 16).replace('T', ' ')}`,
+        summary: `${appointment.title} on ${appointment.startsAt.toISOString().slice(0, 16).replace('T', ' ')}${
+          appointment.consultationType === ConsultationType.PAID
+            ? ` (paid consultation, ${(appointment.feeCents / 100).toFixed(2)} CAD)`
+            : ' (free consultation)'
+        }`,
         actorId,
+      });
+      await this.prisma.forTenant(tenantId).contact.update({
+        where: { id: appointment.contactId },
+        data: { status: ContactStatus.CONSULTATION_BOOKED, lastActivityAt: new Date() },
       });
       if (appointment.contact?.email) {
         await this.communications.send(
@@ -93,12 +125,33 @@ export class AppointmentsService {
             contactId: appointment.contactId,
             caseId: appointment.caseId ?? undefined,
             subject: `Confirmed: ${appointment.title}`,
-            body: `Your appointment is confirmed for ${appointment.startsAt.toUTCString()}.\n\nJoin here: ${appointment.meetingUrl}`,
+            body: `Your appointment is confirmed for ${appointment.startsAt.toUTCString()}.\n\nJoin here: ${appointment.meetingUrl}${
+              appointment.consultationType === ConsultationType.PAID
+                ? `\n\nConsultation fee: ${(appointment.feeCents / 100).toFixed(2)} CAD, payable before the appointment.`
+                : ''
+            }`,
             automated: true,
           },
           actorId,
         );
       }
+      this.events.emit({
+        tenantId,
+        type: TriggerType.APPOINTMENT_BOOKED,
+        payload: {
+          appointmentId: appointment.id,
+          contactId: appointment.contactId,
+          contactName: appointment.contact
+            ? `${appointment.contact.firstName} ${appointment.contact.lastName}`
+            : null,
+          email: appointment.contact?.email ?? null,
+          phone: appointment.contact?.phone ?? null,
+          startsAt: appointment.startsAt.toISOString(),
+          consultationType: appointment.consultationType,
+          feeCents: appointment.feeCents,
+        },
+        actorId,
+      });
     }
     return appointment;
   }
@@ -111,6 +164,14 @@ export class AppointmentsService {
         startsAt: dto.startsAt ? new Date(dto.startsAt) : undefined,
         endsAt: dto.endsAt ? new Date(dto.endsAt) : undefined,
       },
+    });
+  }
+
+  /** Marks a paid consultation as settled (front desk / online payment reference). */
+  async markPaid(tenantId: string, id: string, paymentRef?: string) {
+    return this.prisma.forTenant(tenantId).appointment.update({
+      where: { id },
+      data: { paymentStatus: PaymentStatus.PAID, paidAt: new Date(), paymentRef },
     });
   }
 

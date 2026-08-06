@@ -74,7 +74,11 @@ export class DocumentsService {
 
     // Versioning: a new upload with the same name against the same case supersedes the old one.
     const previous = await db.document.findFirst({
-      where: { name: input.filename, caseId: input.caseId ?? null, contactId: input.contactId ?? null },
+      where: {
+        name: input.filename,
+        caseId: input.caseId ?? null,
+        contactId: input.contactId ?? null,
+      },
       orderBy: { version: 'desc' },
     });
 

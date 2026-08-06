@@ -4,6 +4,7 @@ import { Role } from '@prisma/client';
 import { ContactsService } from './contacts.service';
 import { CurrentUser, Roles, TenantId, AuthUser } from '../../common/decorators';
 import {
+  AssignTelecallerDto,
   CreateContactDto,
   CreateFamilyMemberDto,
   CreateNoteDto,
@@ -13,7 +14,15 @@ import {
 } from './dto/contacts.dto';
 
 @ApiTags('contacts')
-@Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER, Role.ASSISTANT)
+@Roles(
+  Role.FIRM_OWNER,
+  Role.LAWYER,
+  Role.CONSULTANT,
+  Role.CASE_MANAGER,
+  Role.TELECALLER,
+  Role.FILING_MANAGER,
+  Role.ASSISTANT,
+)
 @Controller('contacts')
 export class ContactsController {
   constructor(private readonly contacts: ContactsService) {}
@@ -65,6 +74,21 @@ export class ContactsController {
   @Post(':id/convert')
   convert(@TenantId() tenantId: string, @CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.contacts.convertToClient(tenantId, id, user.id);
+  }
+
+  @Post(':id/assign')
+  assign(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: AssignTelecallerDto,
+  ) {
+    return this.contacts.assignTelecaller(tenantId, id, dto.telecallerId, user.id);
+  }
+
+  @Post(':id/auto-assign')
+  autoAssign(@TenantId() tenantId: string, @CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.contacts.autoAssignTelecaller(tenantId, id, user.id);
   }
 
   @Post(':id/family')

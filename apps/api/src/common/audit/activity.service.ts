@@ -3,7 +3,13 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { TenantContextService } from '../tenant/tenant-context.service';
 
-export type ActivityEntity = 'contact' | 'case' | 'document' | 'task' | 'workflow' | 'communication';
+export type ActivityEntity =
+  | 'contact'
+  | 'case'
+  | 'document'
+  | 'task'
+  | 'workflow'
+  | 'communication';
 
 export interface ActivityInput {
   tenantId: string;

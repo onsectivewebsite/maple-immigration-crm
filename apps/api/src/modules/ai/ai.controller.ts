@@ -50,7 +50,14 @@ class ChecklistDto {
 }
 
 @ApiTags('ai')
-@Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER, Role.ASSISTANT)
+@Roles(
+  Role.FIRM_OWNER,
+  Role.LAWYER,
+  Role.CONSULTANT,
+  Role.CASE_MANAGER,
+  Role.FILING_MANAGER,
+  Role.ASSISTANT,
+)
 @Throttle({ default: { limit: 30, ttl: 60_000 } })
 @Controller('ai')
 export class AiController {
@@ -76,7 +83,11 @@ export class AiController {
   }
 
   @Post('cases/:caseId/summary')
-  summarize(@TenantId() tenantId: string, @CurrentUser() user: AuthUser, @Param('caseId') caseId: string) {
+  summarize(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthUser,
+    @Param('caseId') caseId: string,
+  ) {
     return this.ai.summarizeCase(tenantId, caseId, user.id);
   }
 
@@ -104,7 +115,11 @@ export class AiController {
   }
 
   @Post('checklist')
-  checklist(@TenantId() tenantId: string, @CurrentUser() user: AuthUser, @Body() dto: ChecklistDto) {
+  checklist(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChecklistDto,
+  ) {
     return this.ai.generateChecklist(tenantId, dto, user.id);
   }
 }

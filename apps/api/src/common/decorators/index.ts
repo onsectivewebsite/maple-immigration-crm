@@ -16,13 +16,15 @@ export interface AuthUser {
   contactId: string | null;
 }
 
-export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext): AuthUser => {
-  const request = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
-  if (!request.user) {
-    throw new Error('CurrentUser used on an unauthenticated route');
-  }
-  return request.user;
-});
+export const CurrentUser = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): AuthUser => {
+    const request = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
+    if (!request.user) {
+      throw new Error('CurrentUser used on an unauthenticated route');
+    }
+    return request.user;
+  },
+);
 
 /** Tenant id of the caller; SUPER_ADMIN may target another tenant via the x-tenant-id header. */
 export const TenantId = createParamDecorator((_data: unknown, ctx: ExecutionContext): string => {

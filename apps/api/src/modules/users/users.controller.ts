@@ -20,6 +20,11 @@ export class UsersController {
     return this.users.assignable(tenantId);
   }
 
+  @Get('telecallers')
+  telecallers(@TenantId() tenantId: string) {
+    return this.users.telecallers(tenantId);
+  }
+
   @Roles(Role.FIRM_OWNER)
   @Post('invite')
   invite(@TenantId() tenantId: string, @Body() dto: InviteUserDto) {

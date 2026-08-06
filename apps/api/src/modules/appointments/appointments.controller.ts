@@ -6,7 +6,15 @@ import { CurrentUser, Roles, TenantId, AuthUser } from '../../common/decorators'
 import { CreateAppointmentDto, UpdateAppointmentDto } from './dto/appointments.dto';
 
 @ApiTags('appointments')
-@Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER, Role.ASSISTANT)
+@Roles(
+  Role.FIRM_OWNER,
+  Role.LAWYER,
+  Role.CONSULTANT,
+  Role.CASE_MANAGER,
+  Role.TELECALLER,
+  Role.FILING_MANAGER,
+  Role.ASSISTANT,
+)
 @Controller('appointments')
 export class AppointmentsController {
   constructor(private readonly appointments: AppointmentsService) {}
@@ -43,6 +51,15 @@ export class AppointmentsController {
   @Patch(':id')
   update(@TenantId() tenantId: string, @Param('id') id: string, @Body() dto: UpdateAppointmentDto) {
     return this.appointments.update(tenantId, id, dto);
+  }
+
+  @Post(':id/mark-paid')
+  markPaid(
+    @TenantId() tenantId: string,
+    @Param('id') id: string,
+    @Body('paymentRef') paymentRef?: string,
+  ) {
+    return this.appointments.markPaid(tenantId, id, paymentRef);
   }
 
   @Post(':id/cancel')

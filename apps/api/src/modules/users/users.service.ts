@@ -1,10 +1,16 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Role, UserStatus } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { AuthService } from '../auth/auth.service';
+import { BillingService } from '../billing/billing.service';
 import { InviteUserDto, UpdateUserDto } from './dto/users.dto';
 
 const TEAM_SELECT = {
@@ -16,6 +22,8 @@ const TEAM_SELECT = {
   status: true,
   title: true,
   phone: true,
+  callerId: true,
+  officeId: true,
   mfaEnabled: true,
   lastLoginAt: true,
   createdAt: true,
@@ -27,6 +35,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly audit: AuditService,
+    private readonly billing: BillingService,
   ) {}
 
   async list(tenantId: string) {
@@ -34,7 +43,15 @@ export class UsersService {
       where: { tenantId, role: { not: Role.CLIENT } },
       select: {
         ...TEAM_SELECT,
-        _count: { select: { assignedCases: true, assignedTasks: true } },
+        office: { select: { id: true, name: true } },
+        _count: {
+          select: {
+            assignedCases: true,
+            assignedTasks: true,
+            assignedLeads: true,
+            filingCases: true,
+          },
+        },
       },
       orderBy: { createdAt: 'asc' },
     });
@@ -112,6 +129,9 @@ export class UsersService {
       tenantId: user.tenantId,
       userId: user.id,
     });
+    if (user.tenantId) {
+      await this.billing.syncSeats(user.tenantId);
+    }
     return { success: true as const, email: user.email, tenantId: user.tenantId };
   }
 
@@ -132,6 +152,9 @@ export class UsersService {
       tenantId,
       metadata: { ...dto },
     });
+    if (dto.status || dto.role) {
+      await this.billing.syncSeats(tenantId);
+    }
     return updated;
   }
 
@@ -154,6 +177,7 @@ export class UsersService {
       entityId: id,
       tenantId,
     });
+    await this.billing.syncSeats(tenantId);
     return { success: true as const };
   }
 
@@ -163,9 +187,39 @@ export class UsersService {
       where: {
         tenantId,
         status: UserStatus.ACTIVE,
-        role: { in: [Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER, Role.ASSISTANT] },
+        role: {
+          in: [
+            Role.FIRM_OWNER,
+            Role.LAWYER,
+            Role.CONSULTANT,
+            Role.CASE_MANAGER,
+            Role.FILING_MANAGER,
+            Role.TELECALLER,
+            Role.ASSISTANT,
+          ],
+        },
       },
-      select: { id: true, firstName: true, lastName: true, role: true },
+      select: { id: true, firstName: true, lastName: true, role: true, officeId: true },
+      orderBy: { firstName: 'asc' },
+    });
+  }
+
+  /** Tele-callers available to own new leads, with their current lead load. */
+  async telecallers(tenantId: string) {
+    return this.prisma.user.findMany({
+      where: {
+        tenantId,
+        status: UserStatus.ACTIVE,
+        role: { in: [Role.TELECALLER, Role.ASSISTANT, Role.CONSULTANT] },
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        officeId: true,
+        _count: { select: { assignedLeads: true } },
+      },
       orderBy: { firstName: 'asc' },
     });
   }

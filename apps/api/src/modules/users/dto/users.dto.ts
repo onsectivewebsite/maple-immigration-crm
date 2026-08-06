@@ -20,6 +20,10 @@ export class InviteUserDto {
   @IsString()
   @Length(2, 80)
   title?: string;
+
+  @IsOptional()
+  @IsString()
+  officeId?: string;
 }
 
 export class UpdateUserDto {
@@ -50,6 +54,16 @@ export class UpdateUserDto {
   @IsString()
   @Length(7, 30)
   phone?: string;
+
+  @IsOptional()
+  @IsString()
+  officeId?: string;
+
+  /** Number Twilio rings for click-to-call, when different from the profile phone. */
+  @IsOptional()
+  @IsString()
+  @Length(7, 30)
+  callerId?: string;
 }
 
 export class AcceptInviteDto {

@@ -6,7 +6,15 @@ import { CurrentUser, Roles, TenantId, AuthUser } from '../../common/decorators'
 import { CreateTaskDto, ListTasksQuery, UpdateTaskDto } from './dto/tasks.dto';
 
 @ApiTags('tasks')
-@Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER, Role.ASSISTANT)
+@Roles(
+  Role.FIRM_OWNER,
+  Role.LAWYER,
+  Role.CONSULTANT,
+  Role.CASE_MANAGER,
+  Role.TELECALLER,
+  Role.FILING_MANAGER,
+  Role.ASSISTANT,
+)
 @Controller('tasks')
 export class TasksController {
   constructor(private readonly tasks: TasksService) {}
@@ -17,7 +25,11 @@ export class TasksController {
   }
 
   @Get('mine')
-  mine(@TenantId() tenantId: string, @CurrentUser() user: AuthUser, @Query() query: ListTasksQuery) {
+  mine(
+    @TenantId() tenantId: string,
+    @CurrentUser() user: AuthUser,
+    @Query() query: ListTasksQuery,
+  ) {
     return this.tasks.list(tenantId, { ...query, assignedToId: user.id });
   }
 

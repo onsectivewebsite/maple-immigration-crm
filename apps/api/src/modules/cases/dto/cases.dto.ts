@@ -10,7 +10,14 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { CaseStatus, CaseType, Priority, RequirementStatus, RiskLevel } from '@prisma/client';
+import {
+  CaseStatus,
+  CaseType,
+  FilingStage,
+  Priority,
+  RequirementStatus,
+  RiskLevel,
+} from '@prisma/client';
 
 export class CreateCaseDto {
   @IsString()
@@ -94,6 +101,18 @@ export class UpdateCaseDto {
   @IsString()
   @Length(0, 4000)
   summary?: string;
+
+  @IsOptional()
+  @IsString()
+  filingManagerId?: string;
+
+  @IsOptional()
+  @IsEnum(FilingStage)
+  filingStage?: FilingStage;
+
+  @IsOptional()
+  @IsString()
+  officeId?: string;
 }
 
 export class ListCasesQuery {
@@ -116,6 +135,18 @@ export class ListCasesQuery {
   @IsOptional()
   @IsString()
   search?: string;
+
+  @IsOptional()
+  @IsString()
+  filingManagerId?: string;
+
+  @IsOptional()
+  @IsEnum(FilingStage)
+  filingStage?: FilingStage;
+
+  @IsOptional()
+  @IsString()
+  officeId?: string;
 
   @IsOptional()
   @IsInt()

@@ -15,16 +15,46 @@ interface Signal {
 }
 
 const SIGNALS: Signal[] = [
-  { caseType: CaseType.EXPRESS_ENTRY, keywords: ['express entry', 'crs', 'ita', 'invitation to apply', 'ee pool'] },
-  { caseType: CaseType.PNP, keywords: ['pnp', 'provincial nominee', 'oinp', 'aaip', 'bc pnp', 'nomination'] },
-  { caseType: CaseType.WORK_PERMIT, keywords: ['work permit', 'lmia', 'job offer', 'employer', 'closed permit', 'bowp'] },
-  { caseType: CaseType.STUDY_PERMIT, keywords: ['study permit', 'student', 'college', 'university', 'dli', 'pal'] },
-  { caseType: CaseType.VISITOR_VISA, keywords: ['visitor', 'trv', 'tourist', 'eta', 'visit my', 'super visa'] },
-  { caseType: CaseType.FAMILY_SPONSORSHIP, keywords: ['sponsor', 'spouse', 'wife', 'husband', 'parents', 'common-law', 'sponsorship'] },
-  { caseType: CaseType.CITIZENSHIP, keywords: ['citizenship', 'naturalization', 'citizenship test', 'oath'] },
-  { caseType: CaseType.REFUGEE_CLAIM, keywords: ['refugee', 'asylum', 'persecution', 'boc', 'protected person'] },
-  { caseType: CaseType.APPEAL, keywords: ['refused', 'refusal', 'appeal', 'judicial review', 'iad', 'rad', 'reconsideration'] },
-  { caseType: CaseType.PERMANENT_RESIDENCE, keywords: ['permanent residence', 'pr application', 'landed', 'immigrate'] },
+  {
+    caseType: CaseType.EXPRESS_ENTRY,
+    keywords: ['express entry', 'crs', 'ita', 'invitation to apply', 'ee pool'],
+  },
+  {
+    caseType: CaseType.PNP,
+    keywords: ['pnp', 'provincial nominee', 'oinp', 'aaip', 'bc pnp', 'nomination'],
+  },
+  {
+    caseType: CaseType.WORK_PERMIT,
+    keywords: ['work permit', 'lmia', 'job offer', 'employer', 'closed permit', 'bowp'],
+  },
+  {
+    caseType: CaseType.STUDY_PERMIT,
+    keywords: ['study permit', 'student', 'college', 'university', 'dli', 'pal'],
+  },
+  {
+    caseType: CaseType.VISITOR_VISA,
+    keywords: ['visitor', 'trv', 'tourist', 'eta', 'visit my', 'super visa'],
+  },
+  {
+    caseType: CaseType.FAMILY_SPONSORSHIP,
+    keywords: ['sponsor', 'spouse', 'wife', 'husband', 'parents', 'common-law', 'sponsorship'],
+  },
+  {
+    caseType: CaseType.CITIZENSHIP,
+    keywords: ['citizenship', 'naturalization', 'citizenship test', 'oath'],
+  },
+  {
+    caseType: CaseType.REFUGEE_CLAIM,
+    keywords: ['refugee', 'asylum', 'persecution', 'boc', 'protected person'],
+  },
+  {
+    caseType: CaseType.APPEAL,
+    keywords: ['refused', 'refusal', 'appeal', 'judicial review', 'iad', 'rad', 'reconsideration'],
+  },
+  {
+    caseType: CaseType.PERMANENT_RESIDENCE,
+    keywords: ['permanent residence', 'pr application', 'landed', 'immigrate'],
+  },
 ];
 
 const URGENT_SIGNALS = [
@@ -51,7 +81,10 @@ export class RulesEngine {
     countryOfCitizenship?: string;
   }): IntakeTriageResult {
     const text = input.inquiry.toLowerCase();
-    let best: { caseType: CaseType; hits: number } = { caseType: CaseType.PERMANENT_RESIDENCE, hits: 0 };
+    let best: { caseType: CaseType; hits: number } = {
+      caseType: CaseType.PERMANENT_RESIDENCE,
+      hits: 0,
+    };
     for (const signal of SIGNALS) {
       const hits = signal.keywords.filter((keyword) => text.includes(keyword)).length;
       if (hits > best.hits) {
@@ -69,7 +102,8 @@ export class RulesEngine {
     if (!input.email) missing.push('Email address');
     if (!input.countryOfCitizenship) missing.push('Country of citizenship');
     if (text.length < 120) missing.push('Detailed description of the client situation');
-    if (!/\b(19|20)\d{2}\b/.test(text)) missing.push('Relevant dates (status expiry, refusal, travel)');
+    if (!/\b(19|20)\d{2}\b/.test(text))
+      missing.push('Relevant dates (status expiry, refusal, travel)');
 
     const leadScore = Math.max(
       5,
@@ -150,7 +184,9 @@ export class RulesEngine {
         input.outstandingRequirements.length
           ? `Request outstanding documents: ${input.outstandingRequirements.slice(0, 3).join(', ')}`
           : 'Prepare submission package for review',
-        nextDeadline ? `Confirm readiness for "${nextDeadline.title}"` : 'Set the next milestone deadline',
+        nextDeadline
+          ? `Confirm readiness for "${nextDeadline.title}"`
+          : 'Set the next milestone deadline',
         'Send the client a status update',
       ],
       clientUpdateDraft: `Hello ${input.clientName.split(' ')[0]}, your ${input.caseTypeLabel.toLowerCase()} file (${input.fileNumber}) is currently at the ${input.status.toLowerCase().replace(/_/g, ' ')} stage.${
@@ -203,7 +239,10 @@ export class RulesEngine {
     const typeGuesses: [string, string[]][] = [
       ['Passport', ['passport', 'p<', 'travel document']],
       ['Police certificate', ['police', 'criminal record', 'clearance']],
-      ['Language test result', ['ielts', 'celpip', 'tef', 'listening', 'reading', 'writing', 'speaking']],
+      [
+        'Language test result',
+        ['ielts', 'celpip', 'tef', 'listening', 'reading', 'writing', 'speaking'],
+      ],
       ['Educational credential assessment', ['wes', 'eca', 'credential assessment']],
       ['Bank statement', ['statement', 'balance', 'account number']],
       ['Employment reference letter', ['to whom it may concern', 'employed', 'salary', 'duties']],
@@ -211,7 +250,9 @@ export class RulesEngine {
       ['Letter of acceptance', ['letter of acceptance', 'admission', 'tuition']],
     ];
     const documentType =
-      typeGuesses.find(([, keywords]) => keywords.some((keyword) => haystack.includes(keyword)))?.[0] ??
+      typeGuesses.find(([, keywords]) =>
+        keywords.some((keyword) => haystack.includes(keyword)),
+      )?.[0] ??
       input.expectedType ??
       'Unclassified document';
 
@@ -236,7 +277,9 @@ export class RulesEngine {
       expiryDate: expiryMatch ? RulesEngine.normalizeDate(expiryMatch[1]) : null,
       missingInformation: missing,
       suggestedCorrections: missing.length
-        ? ['Re-scan at 300 dpi in colour, ensuring all four corners and the full data page are visible']
+        ? [
+            'Re-scan at 300 dpi in colour, ensuring all four corners and the full data page are visible',
+          ]
         : [],
       notes: `Heuristic review of ${input.filename} (${input.mimeType}).`,
       generatedBy: 'rules',
@@ -260,7 +303,10 @@ export class RulesEngine {
           ? `There are ${list.length} deadlines in the next 30 days. The nearest is "${list[0].title}" on ${list[0].dueAt.slice(0, 10)} (file ${list[0].fileNumber}).`
           : 'No deadlines fall within the next 30 days.',
         referencedRecords: list.slice(0, 5).map((item) => item.fileNumber),
-        suggestedFollowUps: ['Show overdue tasks', 'Which cases have statutory deadlines this month?'],
+        suggestedFollowUps: [
+          'Show overdue tasks',
+          'Which cases have statutory deadlines this month?',
+        ],
         generatedBy: 'rules',
       };
     }
@@ -268,7 +314,10 @@ export class RulesEngine {
       return {
         answer: `The firm currently has ${metrics.leads ?? 0} open leads and ${metrics.activeCases ?? 0} active cases.`,
         referencedRecords: [],
-        suggestedFollowUps: ['What is my lead conversion rate?', 'Which source produces the most leads?'],
+        suggestedFollowUps: [
+          'What is my lead conversion rate?',
+          'Which source produces the most leads?',
+        ],
         generatedBy: 'rules',
       };
     }

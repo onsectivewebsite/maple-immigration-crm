@@ -22,7 +22,10 @@ export class CommunicationsService {
     private readonly activity: ActivityService,
   ) {}
 
-  async list(tenantId: string, filters: { contactId?: string; caseId?: string; channel?: Channel }) {
+  async list(
+    tenantId: string,
+    filters: { contactId?: string; caseId?: string; channel?: Channel },
+  ) {
     return this.prisma.forTenant(tenantId).communication.findMany({
       where: { contactId: filters.contactId, caseId: filters.caseId, channel: filters.channel },
       orderBy: { createdAt: 'desc' },
@@ -42,7 +45,10 @@ export class CommunicationsService {
       if (!contact.consentToContact) {
         throw new BadRequestException('Contact has withdrawn consent to be contacted');
       }
-      to = input.channel === Channel.EMAIL ? (contact.email ?? undefined) : (contact.phone ?? undefined);
+      to =
+        input.channel === Channel.EMAIL
+          ? (contact.email ?? undefined)
+          : (contact.phone ?? undefined);
     }
     if (!to && input.channel !== Channel.PORTAL) {
       throw new BadRequestException('No destination address available for this channel');
@@ -101,6 +107,38 @@ export class CommunicationsService {
         actorLabel: input.automated ? 'Automation' : undefined,
       });
     }
+    return communication;
+  }
+
+  /** Inbound message arriving from an external channel (WhatsApp/SMS webhook). */
+  async recordInbound(
+    tenantId: string,
+    input: { channel: Channel; contactId: string; from: string; body: string },
+  ) {
+    const communication = await this.prisma.forTenant(tenantId).communication.create({
+      data: {
+        tenantId,
+        channel: input.channel,
+        direction: Direction.INBOUND,
+        status: MessageStatus.DELIVERED,
+        fromAddress: input.from,
+        body: input.body,
+        contactId: input.contactId,
+        sentAt: new Date(),
+      },
+    });
+    await this.prisma
+      .forTenant(tenantId)
+      .contact.update({ where: { id: input.contactId }, data: { lastActivityAt: new Date() } });
+    await this.activity.log({
+      tenantId,
+      entityType: 'contact',
+      entityId: input.contactId,
+      action: 'message_received',
+      summary: `${input.channel} from ${input.from}: ${input.body.slice(0, 120)}`,
+      actorId: null,
+      actorLabel: 'Client',
+    });
     return communication;
   }
 

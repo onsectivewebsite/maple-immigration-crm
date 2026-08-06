@@ -33,12 +33,14 @@ export class BillingController {
 
   @Roles(Role.FIRM_OWNER)
   @Post('checkout')
-  checkout(
-    @TenantId() tenantId: string,
-    @CurrentUser() user: AuthUser,
-    @Body() dto: CheckoutDto,
-  ) {
+  checkout(@TenantId() tenantId: string, @CurrentUser() user: AuthUser, @Body() dto: CheckoutDto) {
     return this.billing.startCheckout(tenantId, dto.tier, dto.interval, user.email);
+  }
+
+  @Roles(Role.FIRM_OWNER)
+  @Post('sync-seats')
+  syncSeats(@TenantId() tenantId: string) {
+    return this.billing.syncSeats(tenantId);
   }
 
   @Roles(Role.FIRM_OWNER)
@@ -55,10 +57,7 @@ export class BillingController {
 
   @Public()
   @Post('webhook')
-  webhook(
-    @Req() request: RawBodyRequest<Request>,
-    @Headers('stripe-signature') signature: string,
-  ) {
+  webhook(@Req() request: RawBodyRequest<Request>, @Headers('stripe-signature') signature: string) {
     return this.billing.handleWebhook(request.rawBody as Buffer, signature);
   }
 }

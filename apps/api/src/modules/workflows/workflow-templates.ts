@@ -22,7 +22,13 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     triggerType: TriggerType.LEAD_CREATED,
     graph: {
       nodes: [
-        { id: 'trigger', type: 'trigger', label: 'Lead submitted', position: { x: 0, y: 0 }, config: {} },
+        {
+          id: 'trigger',
+          type: 'trigger',
+          label: 'Lead submitted',
+          position: { x: 0, y: 0 },
+          config: {},
+        },
         {
           id: 'triage',
           type: 'action',
@@ -38,8 +44,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
           config: {
             action: 'SEND_EMAIL',
             subject: 'We received your immigration inquiry',
-            body:
-              'Hello {{payload.contactName}},\n\nThank you for contacting us about your Canadian immigration matter. A member of our intake team will review your inquiry and respond within one business day.\n\nIf your situation involves an upcoming deadline, please reply to this email so we can prioritize your file.\n\nKind regards,\nIntake team',
+            body: 'Hello {{payload.contactName}},\n\nThank you for contacting us about your Canadian immigration matter. A member of our intake team will review your inquiry and respond within one business day.\n\nIf your situation involves an upcoming deadline, please reply to this email so we can prioritize your file.\n\nKind regards,\nIntake team',
           },
         },
         {
@@ -50,7 +55,8 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
           config: {
             action: 'CREATE_TASK',
             title: 'Qualify lead: {{payload.contactName}}',
-            description: 'Review the AI triage result, run a conflict check and book a consultation.',
+            description:
+              'Review the AI triage result, run a conflict check and book a consultation.',
             dueInDays: 1,
             assignToRole: 'ASSISTANT',
           },
@@ -94,58 +100,176 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   },
   {
     key: 'retainer-signed',
-    name: 'Retainer signed → open case',
+    name: 'Retainer signed → onboard client',
     description:
-      'Opens the case with the program checklist, notifies the assigned team and welcomes the client to the portal.',
+      'Welcomes the client to the portal, requests the checklist documents and notifies the filing team. The case itself is opened by the retainer service.',
     triggerType: TriggerType.RETAINER_SIGNED,
     graph: {
       nodes: [
-        { id: 'trigger', type: 'trigger', label: 'Retainer signed', position: { x: 0, y: 0 }, config: {} },
         {
-          id: 'promote',
-          type: 'action',
-          label: 'Mark as client',
-          position: { x: 240, y: 0 },
-          config: { action: 'UPDATE_CONTACT_STATUS', status: 'ACTIVE', type: 'CLIENT' },
+          id: 'trigger',
+          type: 'trigger',
+          label: 'Retainer signed',
+          position: { x: 0, y: 0 },
+          config: {},
         },
         {
-          id: 'case',
+          id: 'documents',
           type: 'action',
-          label: 'Create case + checklist',
-          position: { x: 480, y: 0 },
-          config: { action: 'CREATE_CASE', caseTypeFrom: 'triage.caseType', fallbackCaseType: 'EXPRESS_ENTRY' },
+          label: 'Request checklist documents',
+          position: { x: 240, y: 0 },
+          config: { action: 'REQUEST_DOCUMENTS' },
         },
         {
           id: 'welcome',
           type: 'action',
           label: 'Send welcome email',
-          position: { x: 720, y: -70 },
+          position: { x: 480, y: -70 },
           config: {
             action: 'SEND_EMAIL',
-            subject: 'Welcome — your file is now open',
-            body:
-              'Hello {{payload.contactName}},\n\nThank you for retaining our firm. Your file has been opened and your document checklist is ready in your secure client portal.\n\nWe will contact you if anything is missing.\n\nKind regards,\nYour immigration team',
+            subject: 'Welcome — your file {{payload.fileNumber}} is now open',
+            body: 'Hello {{payload.contactName}},\n\nThank you for retaining our firm. Your file {{payload.fileNumber}} has been opened (client ID {{payload.clientNumber}}) and your document checklist is ready in your secure client portal.\n\nYour filing manager will contact you about anything still outstanding.\n\nKind regards,\nYour immigration team',
           },
         },
         {
           id: 'notify',
           type: 'action',
-          label: 'Notify case team',
-          position: { x: 720, y: 70 },
+          label: 'Notify filing team',
+          position: { x: 480, y: 70 },
           config: {
             action: 'NOTIFY_ROLES',
-            roles: ['FIRM_OWNER', 'LAWYER', 'CASE_MANAGER'],
-            title: 'New case opened',
-            body: 'A case was opened for {{payload.contactName}} after the retainer was signed.',
+            roles: ['FIRM_OWNER', 'LAWYER', 'FILING_MANAGER'],
+            title: 'New file to prepare: {{payload.fileNumber}}',
+            body: '{{payload.contactName}} signed their retainer — start document collection.',
           },
         },
       ],
       edges: [
-        { id: 'e1', source: 'trigger', target: 'promote' },
-        { id: 'e2', source: 'promote', target: 'case' },
-        { id: 'e3', source: 'case', target: 'welcome' },
-        { id: 'e4', source: 'case', target: 'notify' },
+        { id: 'e1', source: 'trigger', target: 'documents' },
+        { id: 'e2', source: 'documents', target: 'welcome' },
+        { id: 'e3', source: 'documents', target: 'notify' },
       ],
+    },
+  },
+  {
+    key: 'lead-assigned-first-contact',
+    name: 'Lead assigned → tele-caller first contact',
+    description:
+      'WhatsApps the lead an introduction from their assigned advisor and gives the tele-caller a same-day call task.',
+    triggerType: TriggerType.LEAD_ASSIGNED,
+    graph: {
+      nodes: [
+        {
+          id: 'trigger',
+          type: 'trigger',
+          label: 'Lead assigned',
+          position: { x: 0, y: 0 },
+          config: {},
+        },
+        {
+          id: 'intro',
+          type: 'action',
+          label: 'WhatsApp introduction',
+          position: { x: 260, y: -60 },
+          config: {
+            action: 'SEND_WHATSAPP',
+            body: 'Hello {{payload.contactName}}, this is {{payload.telecallerName}} from your immigration team (reference {{payload.leadNumber}}). I will call you shortly to understand your goals — you can reply here anytime.',
+          },
+        },
+        {
+          id: 'call-task',
+          type: 'action',
+          label: 'Create call task',
+          position: { x: 260, y: 60 },
+          config: {
+            action: 'CREATE_TASK',
+            title: 'Call lead {{payload.leadNumber}}: {{payload.contactName}}',
+            description: 'First contact call. Qualify the enquiry and book a consultation.',
+            dueInDays: 1,
+            assignToRole: 'TELECALLER',
+          },
+        },
+      ],
+      edges: [
+        { id: 'e1', source: 'trigger', target: 'intro' },
+        { id: 'e2', source: 'trigger', target: 'call-task' },
+      ],
+    },
+  },
+  {
+    key: 'consultation-booked',
+    name: 'Consultation booked → confirm and prepare',
+    description:
+      'Confirms the consultation with the client and creates a preparation task for the advising lawyer.',
+    triggerType: TriggerType.APPOINTMENT_BOOKED,
+    graph: {
+      nodes: [
+        {
+          id: 'trigger',
+          type: 'trigger',
+          label: 'Appointment booked',
+          position: { x: 0, y: 0 },
+          config: {},
+        },
+        {
+          id: 'confirm',
+          type: 'action',
+          label: 'WhatsApp confirmation',
+          position: { x: 260, y: -60 },
+          config: {
+            action: 'SEND_WHATSAPP',
+            body: 'Hello {{payload.contactName}}, your consultation is confirmed. Please have your passport, education and work history handy.',
+          },
+        },
+        {
+          id: 'prep',
+          type: 'action',
+          label: 'Create preparation task',
+          position: { x: 260, y: 60 },
+          config: {
+            action: 'CREATE_TASK',
+            title: 'Prepare consultation: {{payload.contactName}}',
+            description: 'Review the AI triage summary before the consultation.',
+            dueInDays: 1,
+            assignToRole: 'LAWYER',
+          },
+        },
+      ],
+      edges: [
+        { id: 'e1', source: 'trigger', target: 'confirm' },
+        { id: 'e2', source: 'trigger', target: 'prep' },
+      ],
+    },
+  },
+  {
+    key: 'retainer-sent-followup',
+    name: 'Retainer sent → follow up',
+    description: 'Chases an unsigned retainer with a reminder task for the advisor.',
+    triggerType: TriggerType.RETAINER_SENT,
+    graph: {
+      nodes: [
+        {
+          id: 'trigger',
+          type: 'trigger',
+          label: 'Retainer sent',
+          position: { x: 0, y: 0 },
+          config: {},
+        },
+        {
+          id: 'follow-up',
+          type: 'action',
+          label: 'Create follow-up task',
+          position: { x: 260, y: 0 },
+          config: {
+            action: 'CREATE_TASK',
+            title: 'Follow up on retainer: {{payload.contactName}}',
+            description: 'Confirm the client received the agreement and answer any questions.',
+            dueInDays: 2,
+            assignToRole: 'CONSULTANT',
+          },
+        },
+      ],
+      edges: [{ id: 'e1', source: 'trigger', target: 'follow-up' }],
     },
   },
   {
@@ -155,7 +279,13 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
     triggerType: TriggerType.DEADLINE_APPROACHING,
     graph: {
       nodes: [
-        { id: 'trigger', type: 'trigger', label: 'Deadline in 7 days', position: { x: 0, y: 0 }, config: {} },
+        {
+          id: 'trigger',
+          type: 'trigger',
+          label: 'Deadline in 7 days',
+          position: { x: 0, y: 0 },
+          config: {},
+        },
         {
           id: 'statutory',
           type: 'condition',
@@ -195,8 +325,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
           config: {
             action: 'SEND_EMAIL',
             subject: 'Upcoming deadline on your file',
-            body:
-              'Hello {{payload.contactName}},\n\nThis is a reminder that {{payload.title}} is due on {{payload.dueAt}} for file {{payload.fileNumber}}. Please make sure any outstanding items have been uploaded to your portal.\n\nKind regards,\nYour immigration team',
+            body: 'Hello {{payload.contactName}},\n\nThis is a reminder that {{payload.title}} is due on {{payload.dueAt}} for file {{payload.fileNumber}}. Please make sure any outstanding items have been uploaded to your portal.\n\nKind regards,\nYour immigration team',
           },
         },
       ],
@@ -212,11 +341,18 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   {
     key: 'missing-documents',
     name: 'Missing documents chase',
-    description: 'Emails the client the outstanding checklist items and schedules a follow-up task.',
+    description:
+      'Emails the client the outstanding checklist items and schedules a follow-up task.',
     triggerType: TriggerType.DOCUMENT_MISSING,
     graph: {
       nodes: [
-        { id: 'trigger', type: 'trigger', label: 'Documents missing', position: { x: 0, y: 0 }, config: {} },
+        {
+          id: 'trigger',
+          type: 'trigger',
+          label: 'Documents missing',
+          position: { x: 0, y: 0 },
+          config: {},
+        },
         {
           id: 'email',
           type: 'action',
@@ -225,8 +361,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
           config: {
             action: 'SEND_EMAIL',
             subject: 'Documents still needed for your application',
-            body:
-              'Hello {{payload.contactName}},\n\nTo continue preparing file {{payload.fileNumber}} we still need the following:\n\n{{payload.missingDocuments}}\n\nYou can upload everything securely in your client portal.\n\nKind regards,\nYour immigration team',
+            body: 'Hello {{payload.contactName}},\n\nTo continue preparing file {{payload.fileNumber}} we still need the following:\n\n{{payload.missingDocuments}}\n\nYou can upload everything securely in your client portal.\n\nKind regards,\nYour immigration team',
           },
         },
         {
@@ -250,11 +385,18 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   {
     key: 'document-uploaded-review',
     name: 'Document uploaded → AI review',
-    description: 'Runs the AI document assistant on every client upload and flags problems to staff.',
+    description:
+      'Runs the AI document assistant on every client upload and flags problems to staff.',
     triggerType: TriggerType.DOCUMENT_UPLOADED,
     graph: {
       nodes: [
-        { id: 'trigger', type: 'trigger', label: 'Document uploaded', position: { x: 0, y: 0 }, config: {} },
+        {
+          id: 'trigger',
+          type: 'trigger',
+          label: 'Document uploaded',
+          position: { x: 0, y: 0 },
+          config: {},
+        },
         {
           id: 'notify',
           type: 'action',

@@ -20,7 +20,9 @@ export class TasksService {
       caseId: query.caseId,
       contactId: query.contactId,
       dueAt: query.overdueOnly ? { lt: new Date() } : undefined,
-      NOT: query.overdueOnly ? { status: { in: [TaskStatus.DONE, TaskStatus.CANCELED] } } : undefined,
+      NOT: query.overdueOnly
+        ? { status: { in: [TaskStatus.DONE, TaskStatus.CANCELED] } }
+        : undefined,
     };
     return this.prisma.forTenant(tenantId).task.findMany({
       where,

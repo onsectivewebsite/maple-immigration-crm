@@ -39,6 +39,9 @@ export class CasesService {
       caseType: query.caseType,
       assignedToId: query.assignedToId,
       contactId: query.contactId,
+      filingManagerId: query.filingManagerId,
+      filingStage: query.filingStage,
+      officeId: query.officeId,
       OR: query.search
         ? [
             { fileNumber: { contains: query.search, mode: 'insensitive' } },
@@ -55,8 +58,18 @@ export class CasesService {
         skip: query.skip ?? 0,
         take: query.take ?? 25,
         include: {
-          contact: { select: { id: true, firstName: true, lastName: true, email: true } },
+          contact: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              clientNumber: true,
+            },
+          },
           assignedTo: { select: { id: true, firstName: true, lastName: true } },
+          filingManager: { select: { id: true, firstName: true, lastName: true } },
+          office: { select: { id: true, name: true } },
           deadlines: {
             where: { completedAt: null },
             orderBy: { dueAt: 'asc' },
@@ -87,7 +100,10 @@ export class CasesService {
         },
         assignedTo: { select: { id: true, firstName: true, lastName: true, role: true } },
         deadlines: { orderBy: { dueAt: 'asc' } },
-        requirements: { orderBy: [{ status: 'asc' }, { createdAt: 'asc' }], include: { document: true } },
+        requirements: {
+          orderBy: [{ status: 'asc' }, { createdAt: 'asc' }],
+          include: { document: true },
+        },
         tasks: { orderBy: { dueAt: 'asc' } },
         documents: { orderBy: { createdAt: 'desc' } },
         notes: {
@@ -215,6 +231,17 @@ export class CasesService {
       },
     });
 
+    if (dto.filingStage && dto.filingStage !== before.filingStage) {
+      await this.activity.log({
+        tenantId,
+        entityType: 'case',
+        entityId: id,
+        action: 'filing_stage_changed',
+        summary: `Filing stage ${before.filingStage} → ${dto.filingStage}`,
+        actorId,
+      });
+    }
+
     if (dto.status && dto.status !== before.status) {
       await this.activity.log({
         tenantId,
@@ -278,7 +305,12 @@ export class CasesService {
     return { counts: grouped, cases };
   }
 
-  async addDeadline(tenantId: string, caseId: string, dto: CreateDeadlineDto, actorId: string | null) {
+  async addDeadline(
+    tenantId: string,
+    caseId: string,
+    dto: CreateDeadlineDto,
+    actorId: string | null,
+  ) {
     const db = this.prisma.forTenant(tenantId);
     const deadline = await db.caseDeadline.create({
       data: {
@@ -420,9 +452,12 @@ export class CasesService {
         requirement.status !== RequirementStatus.RECEIVED,
     );
     if (overdueDeadlines.length) factors.push(`${overdueDeadlines.length} overdue deadline(s)`);
-    if (imminentStatutory.length) factors.push(`${imminentStatutory.length} statutory deadline(s) within 14 days`);
-    if (missingRequired.length > 3) factors.push(`${missingRequired.length} required documents outstanding`);
-    if (record.status === CaseStatus.ADDITIONAL_INFO_REQUESTED) factors.push('IRCC requested additional information');
+    if (imminentStatutory.length)
+      factors.push(`${imminentStatutory.length} statutory deadline(s) within 14 days`);
+    if (missingRequired.length > 3)
+      factors.push(`${missingRequired.length} required documents outstanding`);
+    if (record.status === CaseStatus.ADDITIONAL_INFO_REQUESTED)
+      factors.push('IRCC requested additional information');
 
     const riskLevel =
       overdueDeadlines.length > 0 || imminentStatutory.length > 0

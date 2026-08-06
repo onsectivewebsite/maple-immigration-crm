@@ -6,7 +6,14 @@ import { AuditService } from '../../common/audit/audit.service';
 import { CurrentUser, Roles, TenantId, AuthUser } from '../../common/decorators';
 
 @ApiTags('dashboard')
-@Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER, Role.ASSISTANT)
+@Roles(
+  Role.FIRM_OWNER,
+  Role.LAWYER,
+  Role.CONSULTANT,
+  Role.CASE_MANAGER,
+  Role.FILING_MANAGER,
+  Role.ASSISTANT,
+)
 @Controller('dashboard')
 export class DashboardController {
   constructor(
@@ -18,6 +25,12 @@ export class DashboardController {
   @Get('firm')
   firm(@TenantId() tenantId: string) {
     return this.dashboard.firm(tenantId);
+  }
+
+  @Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER)
+  @Get('pipeline')
+  pipeline(@TenantId() tenantId: string) {
+    return this.dashboard.pipeline(tenantId);
   }
 
   @Get('me')

@@ -1,10 +1,10 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { BillingInterval, PlanTier, SubscriptionStatus } from '@prisma/client';
+import { BillingInterval, PlanTier, Role, SubscriptionStatus, UserStatus } from '@prisma/client';
 import Stripe from 'stripe';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
-import { PLANS, priceKey } from './plans';
+import { BILLABLE_SEAT_ROLES, PLANS, priceKey, seatPriceCents } from './plans';
 
 @Injectable()
 export class BillingService {
@@ -24,9 +24,29 @@ export class BillingService {
     }
   }
 
+  /** Active users occupying a paid seat; clients on the portal are never charged. */
+  async billableSeats(tenantId: string): Promise<number> {
+    return this.prisma.user.count({
+      where: {
+        tenantId,
+        status: UserStatus.ACTIVE,
+        role: { in: BILLABLE_SEAT_ROLES as unknown as Role[] },
+      },
+    });
+  }
+
+  private async chargeableSeats(
+    tenantId: string,
+    tier: Exclude<PlanTier, 'TRIAL'>,
+  ): Promise<number> {
+    const used = await this.billableSeats(tenantId);
+    return Math.max(used, PLANS[tier].minSeats, 1);
+  }
+
   plans() {
     return {
       plans: Object.values(PLANS),
+      pricingModel: 'per-active-user-per-month' as const,
       trialDays: this.config.get<number>('trialDays') ?? 14,
       stripeEnabled: Boolean(this.stripe),
     };
@@ -41,7 +61,13 @@ export class BillingService {
       },
     });
     const definition = tenant.plan === PlanTier.TRIAL ? null : PLANS[tenant.plan];
+    const billableSeats = await this.billableSeats(tenantId);
+    const perSeat = definition ? seatPriceCents(definition, tenant.billingInterval) : 0;
     return {
+      pricingModel: 'per-active-user-per-month' as const,
+      billableSeats,
+      perSeatCents: perSeat,
+      recurringTotalCents: perSeat * Math.max(billableSeats, definition?.minSeats ?? 1),
       plan: tenant.plan,
       planName: definition?.name ?? 'Free trial',
       billingInterval: tenant.billingInterval,
@@ -70,24 +96,37 @@ export class BillingService {
     }
     const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
 
+    const quantity = await this.chargeableSeats(tenantId, tier);
+    const amountCents = seatPriceCents(plan, interval) * quantity;
+
     if (!this.stripe) {
       await this.applyPlan(tenantId, tier, interval, SubscriptionStatus.ACTIVE);
       await this.prisma.invoice.create({
         data: {
           tenantId,
-          amountDueCents: interval === BillingInterval.MONTHLY ? plan.monthlyCents : plan.annualCents,
-          amountPaidCents: interval === BillingInterval.MONTHLY ? plan.monthlyCents : plan.annualCents,
+          amountDueCents: amountCents,
+          amountPaidCents: amountCents,
           status: 'paid',
           periodStart: new Date(),
-          periodEnd: new Date(Date.now() + (interval === BillingInterval.MONTHLY ? 30 : 365) * 86_400_000),
+          periodEnd: new Date(
+            Date.now() + (interval === BillingInterval.MONTHLY ? 30 : 365) * 86_400_000,
+          ),
         },
       });
-      return { simulated: true as const, plan: tier, interval, checkoutUrl: null };
+      return {
+        simulated: true as const,
+        plan: tier,
+        interval,
+        seats: quantity,
+        amountCents,
+        checkoutUrl: null,
+      };
     }
 
-    const priceId = this.config.get<Record<string, string | undefined>>('stripe.prices')?.[
-      priceKey(tier, interval)
-    ];
+    const priceId =
+      this.config.get<Record<string, string | undefined>>('stripe.prices')?.[
+        priceKey(tier, interval)
+      ];
     if (!priceId) {
       throw new BadRequestException(`No Stripe price configured for ${priceKey(tier, interval)}`);
     }
@@ -102,14 +141,17 @@ export class BillingService {
         })
       ).id;
     if (!tenant.stripeCustomerId) {
-      await this.prisma.tenant.update({ where: { id: tenantId }, data: { stripeCustomerId: customerId } });
+      await this.prisma.tenant.update({
+        where: { id: tenantId },
+        data: { stripeCustomerId: customerId },
+      });
     }
 
     const webOrigin = this.config.get<string>('webOrigin');
     const session = await this.stripe.checkout.sessions.create({
       mode: 'subscription',
       customer: customerId,
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [{ price: priceId, quantity }],
       subscription_data: {
         trial_period_days:
           tenant.subscriptionStatus === SubscriptionStatus.TRIALING
@@ -119,9 +161,51 @@ export class BillingService {
       },
       success_url: `${webOrigin}/settings/billing?checkout=success`,
       cancel_url: `${webOrigin}/settings/billing?checkout=cancelled`,
-      metadata: { tenantId, tier, interval },
+      metadata: { tenantId, tier, interval, seats: String(quantity) },
     });
-    return { simulated: false as const, checkoutUrl: session.url, sessionId: session.id };
+    return {
+      simulated: false as const,
+      checkoutUrl: session.url,
+      sessionId: session.id,
+      seats: quantity,
+    };
+  }
+
+  /**
+   * Keeps the Stripe subscription quantity aligned with the number of active
+   * users, so adding or deactivating staff changes the bill on the next cycle.
+   */
+  async syncSeats(tenantId: string) {
+    const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
+    if (tenant.plan === PlanTier.TRIAL) {
+      const seats = await this.billableSeats(tenantId);
+      await this.prisma.tenant.update({ where: { id: tenantId }, data: { billedSeats: seats } });
+      return { seats, synced: false as const, reason: 'Trial plans are not billed' };
+    }
+    const seats = await this.chargeableSeats(tenantId, tenant.plan);
+    await this.prisma.tenant.update({ where: { id: tenantId }, data: { billedSeats: seats } });
+
+    if (!this.stripe || !tenant.stripeSubscription) {
+      return {
+        seats,
+        synced: false as const,
+        reason: 'Stripe is not configured for this environment',
+      };
+    }
+    const subscription = await this.stripe.subscriptions.retrieve(tenant.stripeSubscription);
+    const item = subscription.items.data[0];
+    if (!item) {
+      return { seats, synced: false as const, reason: 'Subscription has no billable item' };
+    }
+    await this.stripe.subscriptionItems.update(item.id, { quantity: seats });
+    await this.audit.record({
+      action: 'BILLING_SEATS_SYNCED',
+      tenantId,
+      entityType: 'tenant',
+      entityId: tenantId,
+      metadata: { seats },
+    });
+    return { seats, synced: true as const };
   }
 
   async billingPortal(tenantId: string) {
@@ -145,7 +229,12 @@ export class BillingService {
       where: { id: tenantId },
       data: { subscriptionStatus: SubscriptionStatus.CANCELED },
     });
-    await this.audit.record({ action: 'BILLING_CANCELED', tenantId, entityType: 'tenant', entityId: tenantId });
+    await this.audit.record({
+      action: 'BILLING_CANCELED',
+      tenantId,
+      entityType: 'tenant',
+      entityId: tenantId,
+    });
     return { status: SubscriptionStatus.CANCELED };
   }
 
@@ -171,7 +260,8 @@ export class BillingService {
         const interval = session.metadata?.interval as BillingInterval | undefined;
         if (tenantId && tier && interval) {
           await this.applyPlan(tenantId, tier, interval, SubscriptionStatus.ACTIVE, {
-            stripeSubscription: typeof session.subscription === 'string' ? session.subscription : undefined,
+            stripeSubscription:
+              typeof session.subscription === 'string' ? session.subscription : undefined,
           });
         }
         break;
@@ -193,7 +283,10 @@ export class BillingService {
         const invoice = event.data.object as Stripe.Invoice;
         const tenant = invoice.customer
           ? await this.prisma.tenant.findFirst({
-              where: { stripeCustomerId: typeof invoice.customer === 'string' ? invoice.customer : undefined },
+              where: {
+                stripeCustomerId:
+                  typeof invoice.customer === 'string' ? invoice.customer : undefined,
+              },
             })
           : null;
         if (tenant) {
@@ -246,6 +339,7 @@ export class BillingService {
         billingInterval: interval,
         subscriptionStatus: status,
         seats: plan.seats,
+        billedSeats: await this.chargeableSeats(tenantId, tier),
         stripeSubscription: extra?.stripeSubscription,
       },
     });

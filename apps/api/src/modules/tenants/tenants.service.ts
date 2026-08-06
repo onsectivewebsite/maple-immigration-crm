@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { UpdateTenantDto } from './dto/tenants.dto';
@@ -18,13 +19,17 @@ export class TenantsService {
   }
 
   async update(tenantId: string, dto: UpdateTenantDto) {
-    const tenant = await this.prisma.tenant.update({ where: { id: tenantId }, data: dto });
+    const { settings, ...rest } = dto;
+    const tenant = await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: { ...rest, settings: settings as Prisma.InputJsonValue | undefined },
+    });
     await this.audit.record({
       action: 'TENANT_UPDATED',
       entityType: 'tenant',
       entityId: tenantId,
       tenantId,
-      metadata: { ...dto },
+      metadata: { changed: Object.keys(dto) },
     });
     return tenant;
   }

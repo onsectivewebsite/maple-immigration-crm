@@ -35,7 +35,11 @@ export const CASE_TEMPLATES: Record<CaseType, CaseTemplate> = {
     requirements: [
       ...COMMON_FORMS,
       ...COMMON_IDENTITY,
-      { name: 'Police certificates (all countries 6+ months since age 18)', required: true, dueInDays: 45 },
+      {
+        name: 'Police certificates (all countries 6+ months since age 18)',
+        required: true,
+        dueInDays: 45,
+      },
       { name: 'Upfront medical examination (IME) receipt', required: true, dueInDays: 45 },
       { name: 'Proof of settlement funds (6 months of statements)', required: true, dueInDays: 30 },
       { name: 'Educational credential assessment (ECA)', required: true, dueInDays: 30 },
@@ -45,7 +49,12 @@ export const CASE_TEMPLATES: Record<CaseType, CaseTemplate> = {
     ],
     deadlines: [
       { title: 'Complete document collection', dueInDays: 45, isStatutory: false },
-      { title: 'Submit e-APR', dueInDays: 55, isStatutory: true, description: 'Within 60 days of ITA where applicable' },
+      {
+        title: 'Submit e-APR',
+        dueInDays: 55,
+        isStatutory: true,
+        description: 'Within 60 days of ITA where applicable',
+      },
     ],
     tasks: [{ title: 'Verify eligibility and program stream', dueInDays: 5 }],
   },
@@ -64,7 +73,12 @@ export const CASE_TEMPLATES: Record<CaseType, CaseTemplate> = {
     ],
     deadlines: [
       { title: 'Create/refresh Express Entry profile', dueInDays: 10, isStatutory: false },
-      { title: 'Submit e-APR after ITA', dueInDays: 55, isStatutory: true, description: '60-day ITA window' },
+      {
+        title: 'Submit e-APR after ITA',
+        dueInDays: 55,
+        isStatutory: true,
+        description: '60-day ITA window',
+      },
     ],
     tasks: [
       { title: 'Calculate CRS score and identify improvement levers', dueInDays: 5 },
@@ -76,7 +90,11 @@ export const CASE_TEMPLATES: Record<CaseType, CaseTemplate> = {
     requirements: [
       ...COMMON_FORMS,
       ...COMMON_IDENTITY,
-      { name: 'Provincial eligibility evidence (job offer / connection)', required: true, dueInDays: 21 },
+      {
+        name: 'Provincial eligibility evidence (job offer / connection)',
+        required: true,
+        dueInDays: 21,
+      },
       { name: 'Language test results', required: true, dueInDays: 21 },
       { name: 'ECA / provincial credential recognition', required: true, dueInDays: 30 },
       { name: 'Settlement funds evidence', required: true, dueInDays: 30 },
@@ -131,7 +149,11 @@ export const CASE_TEMPLATES: Record<CaseType, CaseTemplate> = {
       ...COMMON_IDENTITY,
       { name: 'Travel itinerary and purpose of visit', required: true, dueInDays: 7 },
       { name: 'Proof of funds for the visit', required: true, dueInDays: 10 },
-      { name: 'Proof of ties to home country (employment/property)', required: true, dueInDays: 14 },
+      {
+        name: 'Proof of ties to home country (employment/property)',
+        required: true,
+        dueInDays: 14,
+      },
       { name: 'Invitation letter from host in Canada', required: false, dueInDays: 14 },
     ],
     deadlines: [{ title: 'Submit TRV application', dueInDays: 14, isStatutory: false }],
@@ -144,7 +166,11 @@ export const CASE_TEMPLATES: Record<CaseType, CaseTemplate> = {
       ...COMMON_IDENTITY,
       { name: 'Sponsor proof of status (PR card / citizenship)', required: true, dueInDays: 7 },
       { name: 'Notice of Assessment (last 3 years)', required: true, dueInDays: 21 },
-      { name: 'Relationship evidence (photos, messages, joint accounts)', required: true, dueInDays: 30 },
+      {
+        name: 'Relationship evidence (photos, messages, joint accounts)',
+        required: true,
+        dueInDays: 30,
+      },
       { name: 'Marriage certificate or common-law declaration', required: true, dueInDays: 21 },
       { name: 'Police certificates for sponsored person', required: true, dueInDays: 45 },
       { name: 'Upfront medical exam', required: true, dueInDays: 45 },
@@ -185,7 +211,12 @@ export const CASE_TEMPLATES: Record<CaseType, CaseTemplate> = {
       { name: 'Witness declarations', required: false, dueInDays: 45 },
     ],
     deadlines: [
-      { title: 'File Basis of Claim form', dueInDays: 14, isStatutory: true, description: 'Statutory BOC filing deadline' },
+      {
+        title: 'File Basis of Claim form',
+        dueInDays: 14,
+        isStatutory: true,
+        description: 'Statutory BOC filing deadline',
+      },
       { title: 'Disclosure to RPD (10 days before hearing)', dueInDays: 60, isStatutory: true },
     ],
     tasks: [
@@ -204,7 +235,12 @@ export const CASE_TEMPLATES: Record<CaseType, CaseTemplate> = {
       { name: 'Authorities / case law bundle', required: false, dueInDays: 35 },
     ],
     deadlines: [
-      { title: 'File notice of appeal / application for leave', dueInDays: 15, isStatutory: true, description: 'Strict limitation period — verify against decision date' },
+      {
+        title: 'File notice of appeal / application for leave',
+        dueInDays: 15,
+        isStatutory: true,
+        description: 'Strict limitation period — verify against decision date',
+      },
       { title: 'Perfect application record', dueInDays: 45, isStatutory: true },
     ],
     tasks: [{ title: 'Order GCMS notes (ATIP request)', dueInDays: 3 }],

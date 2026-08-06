@@ -94,7 +94,11 @@ export class AuthService {
       tenantId: tenant.id,
       userId: owner.id,
     });
-    return { mfaRequired: false, tokens: await this.issueTokens(owner), user: this.publicUser(owner) };
+    return {
+      mfaRequired: false,
+      tokens: await this.issueTokens(owner),
+      user: this.publicUser(owner),
+    };
   }
 
   async login(dto: LoginDto): Promise<LoginResult> {
@@ -109,7 +113,10 @@ export class AuthService {
     }
     const user = users[0];
     if (!user) {
-      await this.audit.record({ action: 'AUTH_FAILURE', metadata: { email, reason: 'unknown_user' } });
+      await this.audit.record({
+        action: 'AUTH_FAILURE',
+        metadata: { email, reason: 'unknown_user' },
+      });
       throw new UnauthorizedException('Invalid credentials');
     }
     if (user.lockedUntil && user.lockedUntil > new Date()) {
@@ -146,7 +153,14 @@ export class AuthService {
 
     if (user.mfaEnabled) {
       const challengeToken = await this.jwt.signAsync(
-        { sub: user.id, tid: user.tenantId, role: user.role, email: user.email, cid: user.contactId, typ: 'mfa' },
+        {
+          sub: user.id,
+          tid: user.tenantId,
+          role: user.role,
+          email: user.email,
+          cid: user.contactId,
+          typ: 'mfa',
+        },
         { expiresIn: '5m' },
       );
       return { mfaRequired: true, challengeToken };
@@ -158,7 +172,11 @@ export class AuthService {
       userId: user.id,
       metadata: { mfa: false },
     });
-    return { mfaRequired: false, tokens: await this.issueTokens(user), user: this.publicUser(user) };
+    return {
+      mfaRequired: false,
+      tokens: await this.issueTokens(user),
+      user: this.publicUser(user),
+    };
   }
 
   async verifyMfa(challengeToken: string, code: string): Promise<LoginResult> {
@@ -186,10 +204,16 @@ export class AuthService {
       userId: user.id,
       metadata: { mfa: true },
     });
-    return { mfaRequired: false, tokens: await this.issueTokens(user), user: this.publicUser(user) };
+    return {
+      mfaRequired: false,
+      tokens: await this.issueTokens(user),
+      user: this.publicUser(user),
+    };
   }
 
-  async startMfaEnrollment(userId: string): Promise<{ secret: string; otpauthUrl: string; qrDataUrl: string }> {
+  async startMfaEnrollment(
+    userId: string,
+  ): Promise<{ secret: string; otpauthUrl: string; qrDataUrl: string }> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     const secret = authenticator.generateSecret();
     await this.prisma.user.update({
@@ -224,7 +248,12 @@ export class AuthService {
       where: { id: userId },
       data: { mfaEnabled: false, mfaSecret: null },
     });
-    await this.audit.record({ action: 'AUTH_MFA_DISABLED', userId, entityType: 'user', entityId: userId });
+    await this.audit.record({
+      action: 'AUTH_MFA_DISABLED',
+      userId,
+      entityType: 'user',
+      entityId: userId,
+    });
     return { enabled: false };
   }
 

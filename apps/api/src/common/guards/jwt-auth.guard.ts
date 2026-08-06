@@ -38,9 +38,9 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     }
 
-    const request = context.switchToHttp().getRequest<
-      Request & { user?: AuthUser; tenantId?: string }
-    >();
+    const request = context
+      .switchToHttp()
+      .getRequest<Request & { user?: AuthUser; tenantId?: string }>();
     const header = request.headers.authorization;
     if (!header?.startsWith('Bearer ')) {
       throw new UnauthorizedException('Missing bearer token');

@@ -25,7 +25,17 @@ export interface AppConfig {
     webhookSecret?: string;
     prices: Record<string, string | undefined>;
   };
+  twilio: {
+    accountSid?: string;
+    authToken?: string;
+    fromNumber?: string;
+    whatsappFrom?: string;
+    /// Public base URL Twilio calls back with call status updates.
+    statusCallbackUrl?: string;
+  };
   trialDays: number;
+  /// Per-user-per-month list price in cents, used for seat-based invoices.
+  seatPriceCents: number;
 }
 
 export const configuration = (): AppConfig => ({
@@ -64,5 +74,13 @@ export const configuration = (): AppConfig => ({
       ENTERPRISE_ANNUAL: process.env.STRIPE_PRICE_ENTERPRISE_ANNUAL,
     },
   },
+  twilio: {
+    accountSid: process.env.TWILIO_ACCOUNT_SID,
+    authToken: process.env.TWILIO_AUTH_TOKEN,
+    fromNumber: process.env.TWILIO_FROM_NUMBER,
+    whatsappFrom: process.env.TWILIO_WHATSAPP_FROM,
+    statusCallbackUrl: process.env.TWILIO_STATUS_CALLBACK_URL,
+  },
   trialDays: Number(process.env.TRIAL_DAYS ?? 14),
+  seatPriceCents: Number(process.env.SEAT_PRICE_CENTS ?? 4900),
 });

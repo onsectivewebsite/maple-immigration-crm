@@ -9,6 +9,7 @@ import { CryptoModule } from './common/crypto/crypto.module';
 import { TenantModule } from './common/tenant/tenant.module';
 import { AuditModule } from './common/audit/audit.module';
 import { EventsModule } from './common/events/events.module';
+import { NumberingModule } from './common/numbering/numbering.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { AuditInterceptor } from './common/audit/audit.interceptor';
@@ -30,6 +31,10 @@ import { WorkflowsModule } from './modules/workflows/workflows.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { PortalModule } from './modules/portal/portal.module';
+import { OfficesModule } from './modules/offices/offices.module';
+import { CallsModule } from './modules/calls/calls.module';
+import { RetainersModule } from './modules/retainers/retainers.module';
+import { LeadsModule } from './modules/leads/leads.module';
 
 @Module({
   imports: [
@@ -41,6 +46,7 @@ import { PortalModule } from './modules/portal/portal.module';
     TenantModule,
     AuditModule,
     EventsModule,
+    NumberingModule,
     StorageModule,
     NotificationsModule,
     AuthModule,
@@ -57,6 +63,10 @@ import { PortalModule } from './modules/portal/portal.module';
     DashboardModule,
     BillingModule,
     PortalModule,
+    OfficesModule,
+    CallsModule,
+    RetainersModule,
+    LeadsModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -14,7 +14,15 @@ import {
 } from './dto/cases.dto';
 
 @ApiTags('cases')
-@Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER, Role.ASSISTANT)
+@Roles(
+  Role.FIRM_OWNER,
+  Role.LAWYER,
+  Role.CONSULTANT,
+  Role.CASE_MANAGER,
+  Role.TELECALLER,
+  Role.FILING_MANAGER,
+  Role.ASSISTANT,
+)
 @Controller('cases')
 export class CasesController {
   constructor(private readonly cases: CasesService) {}
@@ -46,13 +54,13 @@ export class CasesController {
     return this.cases.get(tenantId, id);
   }
 
-  @Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER)
+  @Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER, Role.FILING_MANAGER)
   @Post()
   create(@TenantId() tenantId: string, @CurrentUser() user: AuthUser, @Body() dto: CreateCaseDto) {
     return this.cases.create(tenantId, dto, user.id);
   }
 
-  @Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER)
+  @Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER, Role.FILING_MANAGER)
   @Patch(':id')
   update(
     @TenantId() tenantId: string,

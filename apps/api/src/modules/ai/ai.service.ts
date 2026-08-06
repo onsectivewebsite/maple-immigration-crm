@@ -76,10 +76,13 @@ export class AiService {
         caseType: this.asCaseType(json.caseType) ?? fallback.caseType,
         priority: this.asPriority(json.priority) ?? fallback.priority,
         leadScore:
-          typeof json.leadScore === 'number' ? Math.max(0, Math.min(100, json.leadScore)) : fallback.leadScore,
+          typeof json.leadScore === 'number'
+            ? Math.max(0, Math.min(100, json.leadScore))
+            : fallback.leadScore,
         rationale: typeof json.rationale === 'string' ? json.rationale : fallback.rationale,
         nextActions: this.asStringArray(json.nextActions) ?? fallback.nextActions,
-        missingInformation: this.asStringArray(json.missingInformation) ?? fallback.missingInformation,
+        missingInformation:
+          this.asStringArray(json.missingInformation) ?? fallback.missingInformation,
         redFlags: this.asStringArray(json.redFlags) ?? fallback.redFlags,
         generatedBy: 'claude',
       };
@@ -109,7 +112,11 @@ export class AiService {
   }
 
   /** AI Case Assistant — summary, risks, next steps and a client-ready update. */
-  async summarizeCase(tenantId: string, caseId: string, userId: string | null): Promise<CaseSummaryResult> {
+  async summarizeCase(
+    tenantId: string,
+    caseId: string,
+    userId: string | null,
+  ): Promise<CaseSummaryResult> {
     const db = this.prisma.forTenant(tenantId);
     const record = await db.case.findFirst({
       where: { id: caseId },
@@ -144,7 +151,11 @@ export class AiService {
     };
 
     const started = Date.now();
-    const completion = await this.claude.complete(CASE_SUMMARY_SYSTEM_PROMPT, JSON.stringify(payload), 2000);
+    const completion = await this.claude.complete(
+      CASE_SUMMARY_SYSTEM_PROMPT,
+      JSON.stringify(payload),
+      2000,
+    );
     const fallback = RulesEngine.summarizeCase(payload);
     let result = fallback;
     if (completion?.json) {
@@ -153,9 +164,12 @@ export class AiService {
         summary: typeof json.summary === 'string' ? json.summary : fallback.summary,
         keyFacts: this.asStringArray(json.keyFacts) ?? fallback.keyFacts,
         risks: this.asStringArray(json.risks) ?? fallback.risks,
-        recommendedNextSteps: this.asStringArray(json.recommendedNextSteps) ?? fallback.recommendedNextSteps,
+        recommendedNextSteps:
+          this.asStringArray(json.recommendedNextSteps) ?? fallback.recommendedNextSteps,
         clientUpdateDraft:
-          typeof json.clientUpdateDraft === 'string' ? json.clientUpdateDraft : fallback.clientUpdateDraft,
+          typeof json.clientUpdateDraft === 'string'
+            ? json.clientUpdateDraft
+            : fallback.clientUpdateDraft,
         generatedBy: 'claude',
       };
     }
@@ -172,7 +186,10 @@ export class AiService {
   ): Promise<CommunicationDraft> {
     const db = this.prisma.forTenant(tenantId);
     const record = input.caseId
-      ? await db.case.findFirst({ where: { id: input.caseId }, include: { contact: true, requirements: true } })
+      ? await db.case.findFirst({
+          where: { id: input.caseId },
+          include: { contact: true, requirements: true },
+        })
       : null;
     const contact =
       record?.contact ??
@@ -182,9 +199,15 @@ export class AiService {
     }
     const outstanding =
       record?.requirements
-        .filter((requirement) => requirement.required && !isRequirementSatisfied(requirement.status))
+        .filter(
+          (requirement) => requirement.required && !isRequirementSatisfied(requirement.status),
+        )
         .map((requirement) => requirement.name) ?? [];
-    const points = input.points?.length ? input.points : outstanding.length ? outstanding : ['Current status update'];
+    const points = input.points?.length
+      ? input.points
+      : outstanding.length
+        ? outstanding
+        : ['Current status update'];
 
     const payload = {
       purpose: input.purpose,
@@ -196,7 +219,10 @@ export class AiService {
       preferredLanguage: contact.preferredLanguage,
     };
     const started = Date.now();
-    const completion = await this.claude.complete(COMMUNICATION_SYSTEM_PROMPT, JSON.stringify(payload));
+    const completion = await this.claude.complete(
+      COMMUNICATION_SYSTEM_PROMPT,
+      JSON.stringify(payload),
+    );
     const fallback = RulesEngine.draftCommunication(payload);
     let result = fallback;
     if (completion?.json) {
@@ -222,7 +248,11 @@ export class AiService {
   }
 
   /** AI Document Assistant — classify, spot missing information, suggest corrections. */
-  async reviewDocument(tenantId: string, documentId: string, userId: string | null): Promise<DocumentReviewResult> {
+  async reviewDocument(
+    tenantId: string,
+    documentId: string,
+    userId: string | null,
+  ): Promise<DocumentReviewResult> {
     const db = this.prisma.forTenant(tenantId);
     const document = await db.document.findFirst({ where: { id: documentId } });
     if (!document) {
@@ -235,18 +265,25 @@ export class AiService {
       text: document.ocrText?.slice(0, 8000) ?? null,
     };
     const started = Date.now();
-    const completion = await this.claude.complete(DOCUMENT_REVIEW_SYSTEM_PROMPT, JSON.stringify(payload));
+    const completion = await this.claude.complete(
+      DOCUMENT_REVIEW_SYSTEM_PROMPT,
+      JSON.stringify(payload),
+    );
     const fallback = RulesEngine.reviewDocument(payload);
     let result = fallback;
     if (completion?.json) {
       const json = completion.json as Partial<DocumentReviewResult>;
       result = {
-        documentType: typeof json.documentType === 'string' ? json.documentType : fallback.documentType,
-        isAcceptable: typeof json.isAcceptable === 'boolean' ? json.isAcceptable : fallback.isAcceptable,
+        documentType:
+          typeof json.documentType === 'string' ? json.documentType : fallback.documentType,
+        isAcceptable:
+          typeof json.isAcceptable === 'boolean' ? json.isAcceptable : fallback.isAcceptable,
         confidence: typeof json.confidence === 'number' ? json.confidence : fallback.confidence,
         expiryDate: typeof json.expiryDate === 'string' ? json.expiryDate : fallback.expiryDate,
-        missingInformation: this.asStringArray(json.missingInformation) ?? fallback.missingInformation,
-        suggestedCorrections: this.asStringArray(json.suggestedCorrections) ?? fallback.suggestedCorrections,
+        missingInformation:
+          this.asStringArray(json.missingInformation) ?? fallback.missingInformation,
+        suggestedCorrections:
+          this.asStringArray(json.suggestedCorrections) ?? fallback.suggestedCorrections,
         notes: typeof json.notes === 'string' ? json.notes : fallback.notes,
         generatedBy: 'claude',
       };
@@ -271,32 +308,53 @@ export class AiService {
         actorLabel: 'AI Assistant',
       });
     }
-    await this.recordUsage(tenantId, userId, 'document', completion, started, 'document', documentId);
+    await this.recordUsage(
+      tenantId,
+      userId,
+      'document',
+      completion,
+      started,
+      'document',
+      documentId,
+    );
     return result;
   }
 
   /** AI CRM Assistant — answers questions over a tenant-scoped snapshot. */
-  async answerCrmQuestion(tenantId: string, question: string, userId: string | null): Promise<CrmAnswer> {
+  async answerCrmQuestion(
+    tenantId: string,
+    question: string,
+    userId: string | null,
+  ): Promise<CrmAnswer> {
     const db = this.prisma.forTenant(tenantId);
-    const [leads, activeCases, overdueTasks, deadlines, byCaseType, topContacts] = await Promise.all([
-      db.contact.count({ where: { type: ContactType.LEAD } }),
-      db.case.count({ where: { status: { notIn: [CaseStatus.CLOSED, CaseStatus.WITHDRAWN] } } }),
-      db.task.count({
-        where: { dueAt: { lt: new Date() }, status: { notIn: [TaskStatus.DONE, TaskStatus.CANCELED] } },
-      }),
-      db.caseDeadline.findMany({
-        where: { completedAt: null, dueAt: { lte: new Date(Date.now() + 30 * 86_400_000) } },
-        orderBy: { dueAt: 'asc' },
-        take: 10,
-        include: { case: { select: { fileNumber: true } } },
-      }),
-      db.case.groupBy({ by: ['caseType'], _count: { _all: true } }),
-      db.contact.findMany({
-        orderBy: { lastActivityAt: 'desc' },
-        take: 5,
-        select: { firstName: true, lastName: true, status: true, _count: { select: { cases: true } } },
-      }),
-    ]);
+    const [leads, activeCases, overdueTasks, deadlines, byCaseType, topContacts] =
+      await Promise.all([
+        db.contact.count({ where: { type: ContactType.LEAD } }),
+        db.case.count({ where: { status: { notIn: [CaseStatus.CLOSED, CaseStatus.WITHDRAWN] } } }),
+        db.task.count({
+          where: {
+            dueAt: { lt: new Date() },
+            status: { notIn: [TaskStatus.DONE, TaskStatus.CANCELED] },
+          },
+        }),
+        db.caseDeadline.findMany({
+          where: { completedAt: null, dueAt: { lte: new Date(Date.now() + 30 * 86_400_000) } },
+          orderBy: { dueAt: 'asc' },
+          take: 10,
+          include: { case: { select: { fileNumber: true } } },
+        }),
+        db.case.groupBy({ by: ['caseType'], _count: { _all: true } }),
+        db.contact.findMany({
+          orderBy: { lastActivityAt: 'desc' },
+          take: 5,
+          select: {
+            firstName: true,
+            lastName: true,
+            status: true,
+            _count: { select: { cases: true } },
+          },
+        }),
+      ]);
 
     const snapshot = {
       leads,
@@ -327,7 +385,8 @@ export class AiService {
       result = {
         answer: typeof json.answer === 'string' ? json.answer : fallback.answer,
         referencedRecords: this.asStringArray(json.referencedRecords) ?? fallback.referencedRecords,
-        suggestedFollowUps: this.asStringArray(json.suggestedFollowUps) ?? fallback.suggestedFollowUps,
+        suggestedFollowUps:
+          this.asStringArray(json.suggestedFollowUps) ?? fallback.suggestedFollowUps,
         generatedBy: 'claude',
       };
     }
@@ -401,7 +460,15 @@ export class AiService {
         });
       }
     }
-    await this.recordUsage(tenantId, userId, 'checklist', completion, started, 'case', input.caseId);
+    await this.recordUsage(
+      tenantId,
+      userId,
+      'checklist',
+      completion,
+      started,
+      'case',
+      input.caseId,
+    );
     return { ...result, applied };
   }
 

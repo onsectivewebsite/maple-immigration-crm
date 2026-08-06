@@ -1,5 +1,5 @@
-import { IsDateString, IsEnum, IsOptional, IsString, Length } from 'class-validator';
-import { AppointmentStatus } from '@prisma/client';
+import { IsDateString, IsEnum, IsInt, IsOptional, IsString, Length, Min } from 'class-validator';
+import { AppointmentStatus, ConsultationType, PaymentStatus } from '@prisma/client';
 
 export class CreateAppointmentDto {
   @IsString()
@@ -37,6 +37,16 @@ export class CreateAppointmentDto {
   @IsOptional()
   @IsString()
   caseId?: string;
+
+  /** Paid consultations create a pending payment the front desk can settle. */
+  @IsOptional()
+  @IsEnum(ConsultationType)
+  consultationType?: ConsultationType;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  feeCents?: number;
 }
 
 export class UpdateAppointmentDto {
@@ -61,4 +71,13 @@ export class UpdateAppointmentDto {
   @IsString()
   @Length(2, 200)
   location?: string;
+
+  @IsOptional()
+  @IsEnum(PaymentStatus)
+  paymentStatus?: PaymentStatus;
+
+  @IsOptional()
+  @IsString()
+  @Length(2, 120)
+  paymentRef?: string;
 }

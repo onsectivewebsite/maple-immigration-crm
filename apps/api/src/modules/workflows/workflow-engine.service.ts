@@ -17,7 +17,13 @@ import { CommunicationsService } from '../communications/communications.service'
 import { CasesService } from '../cases/cases.service';
 import { TasksService } from '../tasks/tasks.service';
 import { AiService } from '../ai/ai.service';
-import { ActionConfig, ConditionConfig, WorkflowEdge, WorkflowGraph, WorkflowNode } from './workflow.types';
+import {
+  ActionConfig,
+  ConditionConfig,
+  WorkflowEdge,
+  WorkflowGraph,
+  WorkflowNode,
+} from './workflow.types';
 
 /** Manual minutes displaced by each automated action — powers the admin ROI dashboard. */
 export const MINUTES_SAVED_BY_ACTION: Record<string, number> = {
@@ -111,7 +117,10 @@ export class WorkflowEngineService implements OnModuleInit {
 
         try {
           if (node.type === 'condition') {
-            const result = this.evaluateCondition(node.config as unknown as ConditionConfig, context);
+            const result = this.evaluateCondition(
+              node.config as unknown as ConditionConfig,
+              context,
+            );
             await this.prisma.workflowRunStep.update({
               where: { id: step.id },
               data: {
@@ -183,7 +192,9 @@ export class WorkflowEngineService implements OnModuleInit {
 
   private nextNodeIds(graph: WorkflowGraph, nodeId: string, branch?: 'true' | 'false'): string[] {
     return graph.edges
-      .filter((edge: WorkflowEdge) => edge.source === nodeId && (branch ? edge.branch === branch : true))
+      .filter(
+        (edge: WorkflowEdge) => edge.source === nodeId && (branch ? edge.branch === branch : true),
+      )
       .map((edge) => edge.target);
   }
 
@@ -258,7 +269,10 @@ export class WorkflowEngineService implements OnModuleInit {
         }
         const assignedToId =
           this.asString(config.assignToUserId) ??
-          (await this.findUserByRole(tenantId, (this.asString(config.assignToRole) ?? 'LAWYER') as Role));
+          (await this.findUserByRole(
+            tenantId,
+            (this.asString(config.assignToRole) ?? 'LAWYER') as Role,
+          ));
         if (!assignedToId) {
           throw new Error('No eligible user found for ASSIGN_CASE');
         }
@@ -286,7 +300,9 @@ export class WorkflowEngineService implements OnModuleInit {
         const fromPath = this.asString(config.caseTypeFrom);
         const resolved = fromPath ? this.resolvePath(fromPath, context) : undefined;
         const caseType =
-          this.asCaseType(resolved) ?? this.asCaseType(config.fallbackCaseType) ?? CaseType.PERMANENT_RESIDENCE;
+          this.asCaseType(resolved) ??
+          this.asCaseType(config.fallbackCaseType) ??
+          CaseType.PERMANENT_RESIDENCE;
         const created = await this.cases.create(
           tenantId,
           {
@@ -301,11 +317,16 @@ export class WorkflowEngineService implements OnModuleInit {
           null,
         );
         context.case = { id: created.id, fileNumber: created.fileNumber, caseType };
-        return { caseId: created.id, fileNumber: created.fileNumber, checklistItems: created.requirements.length };
+        return {
+          caseId: created.id,
+          fileNumber: created.fileNumber,
+          checklistItems: created.requirements.length,
+        };
       }
 
       case 'GENERATE_CHECKLIST': {
-        const targetCaseId = caseId ?? this.asString((context.case as { id?: string } | undefined)?.id);
+        const targetCaseId =
+          caseId ?? this.asString((context.case as { id?: string } | undefined)?.id);
         if (!targetCaseId) {
           throw new Error('GENERATE_CHECKLIST requires a case');
         }
@@ -442,7 +463,9 @@ export class WorkflowEngineService implements OnModuleInit {
   }
 
   private asContactStatus(value: unknown): ContactStatus | undefined {
-    return typeof value === 'string' && value in ContactStatus ? (value as ContactStatus) : undefined;
+    return typeof value === 'string' && value in ContactStatus
+      ? (value as ContactStatus)
+      : undefined;
   }
 
   private asContactType(value: unknown): ContactType | undefined {

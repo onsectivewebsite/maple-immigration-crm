@@ -1,8 +1,14 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ContactStatus, ContactType, Prisma, Role, TriggerType, UserStatus } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { NumberingService } from '../../common/numbering/numbering.service';
 import { ActivityService } from '../../common/audit/activity.service';
 import { DomainEventsService } from '../../common/events/domain-events.service';
 import { AuthService } from '../auth/auth.service';
@@ -26,8 +32,14 @@ const CONTACT_LIST_SELECT = {
   source: true,
   segment: true,
   countryOfCitizenship: true,
+  leadSource: true,
+  leadNumber: true,
+  clientNumber: true,
   lastActivityAt: true,
+  assignedAt: true,
   createdAt: true,
+  telecaller: { select: { id: true, firstName: true, lastName: true } },
+  office: { select: { id: true, name: true } },
   owner: { select: { id: true, firstName: true, lastName: true } },
   tags: { select: { id: true, name: true, color: true } },
   _count: { select: { cases: true } },
@@ -39,6 +51,7 @@ export class ContactsService {
     private readonly prisma: PrismaService,
     private readonly activity: ActivityService,
     private readonly events: DomainEventsService,
+    private readonly numbering: NumberingService,
     private readonly jwt: JwtService,
   ) {}
 
@@ -48,6 +61,9 @@ export class ContactsService {
       type: query.type,
       status: query.status,
       ownerId: query.ownerId,
+      telecallerId: query.telecallerId,
+      officeId: query.officeId,
+      leadSource: query.leadSource,
       tags: query.tag ? { some: { name: query.tag } } : undefined,
       OR: query.search
         ? [
@@ -56,6 +72,8 @@ export class ContactsService {
             { email: { contains: query.search, mode: 'insensitive' } },
             { phone: { contains: query.search } },
             { uciNumber: { contains: query.search } },
+            { leadNumber: { contains: query.search, mode: 'insensitive' } },
+            { clientNumber: { contains: query.search, mode: 'insensitive' } },
           ]
         : undefined,
     };
@@ -100,7 +118,14 @@ export class ContactsService {
         documents: {
           orderBy: { createdAt: 'desc' },
           take: 20,
-          select: { id: true, name: true, category: true, createdAt: true, expiresAt: true, version: true },
+          select: {
+            id: true,
+            name: true,
+            category: true,
+            createdAt: true,
+            expiresAt: true,
+            version: true,
+          },
         },
         communications: { orderBy: { createdAt: 'desc' }, take: 20 },
         appointments: { orderBy: { startsAt: 'desc' }, take: 10 },
@@ -117,12 +142,16 @@ export class ContactsService {
   async create(tenantId: string, dto: CreateContactDto, actorId: string | null) {
     const { tags, inquiry, ...rest } = dto;
     const db = this.prisma.forTenant(tenantId);
+    const isClient = (dto.type ?? ContactType.LEAD) === ContactType.CLIENT;
     const contact = await db.contact.create({
       data: {
         ...rest,
         tenantId,
         dateOfBirth: rest.dateOfBirth ? new Date(rest.dateOfBirth) : undefined,
         intakeAnswers: inquiry ? { inquiry } : undefined,
+        leadNumber: await this.numbering.leadNumber(tenantId),
+        clientNumber: isClient ? await this.numbering.clientNumber(tenantId) : undefined,
+        assignedAt: dto.telecallerId ? new Date() : undefined,
         lastActivityAt: new Date(),
         tags: tags?.length
           ? {
@@ -141,9 +170,9 @@ export class ContactsService {
       entityType: 'contact',
       entityId: contact.id,
       action: 'created',
-      summary: `${contact.type === ContactType.LEAD ? 'Lead' : 'Contact'} ${contact.firstName} ${contact.lastName} created`,
+      summary: `${contact.type === ContactType.LEAD ? 'Lead' : 'Contact'} ${contact.leadNumber} — ${contact.firstName} ${contact.lastName} created`,
       actorId,
-      metadata: { source: contact.source ?? 'manual' },
+      metadata: { source: contact.source ?? 'manual', leadSource: contact.leadSource },
     });
 
     if (contact.type === ContactType.LEAD) {
@@ -152,9 +181,12 @@ export class ContactsService {
         type: TriggerType.LEAD_CREATED,
         payload: {
           contactId: contact.id,
+          leadNumber: contact.leadNumber,
           contactName: `${contact.firstName} ${contact.lastName}`,
           email: contact.email,
+          phone: contact.phone,
           source: contact.source,
+          leadSource: contact.leadSource,
           inquiry: inquiry ?? null,
         },
         actorId,
@@ -169,11 +201,21 @@ export class ContactsService {
     if (!before) {
       throw new NotFoundException('Contact not found');
     }
-    const { tags, inquiry, ...rest } = dto;
+    const { tags, inquiry, telecallerId, ...rest } = dto;
+    if (telecallerId && telecallerId !== before.telecallerId) {
+      throw new ConflictException(
+        'Tele-caller ownership is locked; use POST /contacts/:id/assign to set it once',
+      );
+    }
+    const becomingClient =
+      rest.type === ContactType.CLIENT &&
+      before.type !== ContactType.CLIENT &&
+      !before.clientNumber;
     const contact = await db.contact.update({
       where: { id },
       data: {
         ...rest,
+        clientNumber: becomingClient ? await this.numbering.clientNumber(tenantId) : undefined,
         dateOfBirth: rest.dateOfBirth ? new Date(rest.dateOfBirth) : undefined,
         lastActivityAt: new Date(),
         tags: tags
@@ -247,6 +289,90 @@ export class ContactsService {
       { type: ContactType.CLIENT, status: ContactStatus.ACTIVE } as UpdateContactDto,
       actorId,
     );
+  }
+
+  /**
+   * Assigns the lead to a tele-caller. Ownership is deliberately one-way: once a
+   * lead is assigned it stays with that caller, so nobody can poach a warm lead
+   * or hide a bad follow-up by moving the record.
+   */
+  async assignTelecaller(
+    tenantId: string,
+    id: string,
+    telecallerId: string,
+    actorId: string | null,
+  ) {
+    const db = this.prisma.forTenant(tenantId);
+    const contact = await db.contact.findFirst({ where: { id } });
+    if (!contact) {
+      throw new NotFoundException('Contact not found');
+    }
+    if (contact.telecallerId) {
+      if (contact.telecallerId === telecallerId) {
+        return contact;
+      }
+      throw new ConflictException('This lead is already assigned and cannot be reassigned');
+    }
+    const telecaller = await this.prisma.user.findFirst({
+      where: { id: telecallerId, tenantId, status: UserStatus.ACTIVE },
+    });
+    if (!telecaller) {
+      throw new NotFoundException('Tele-caller not found');
+    }
+    const updated = await db.contact.update({
+      where: { id },
+      data: {
+        telecallerId,
+        assignedAt: new Date(),
+        officeId: contact.officeId ?? telecaller.officeId,
+      },
+    });
+    await this.activity.log({
+      tenantId,
+      entityType: 'contact',
+      entityId: id,
+      action: 'lead_assigned',
+      summary:
+        `Lead ${contact.leadNumber ?? ''} assigned to ${telecaller.firstName} ${telecaller.lastName}`.trim(),
+      actorId,
+    });
+    this.events.emit({
+      tenantId,
+      type: TriggerType.LEAD_ASSIGNED,
+      payload: {
+        contactId: id,
+        leadNumber: contact.leadNumber,
+        contactName: `${contact.firstName} ${contact.lastName}`,
+        email: contact.email,
+        phone: contact.phone,
+        telecallerId,
+        telecallerName: `${telecaller.firstName} ${telecaller.lastName}`,
+      },
+      actorId,
+    });
+    return updated;
+  }
+
+  /**
+   * Round-robins an unassigned lead across active tele-callers, preferring the
+   * caller with the fewest open leads so the queue stays even.
+   */
+  async autoAssignTelecaller(tenantId: string, id: string, actorId: string | null) {
+    const callers = await this.prisma.user.findMany({
+      where: {
+        tenantId,
+        status: UserStatus.ACTIVE,
+        role: { in: [Role.TELECALLER, Role.ASSISTANT] },
+      },
+      select: { id: true, _count: { select: { assignedLeads: true } } },
+    });
+    if (!callers.length) {
+      throw new BadRequestException('No active tele-callers to assign this lead to');
+    }
+    const target = callers.reduce((least, candidate) =>
+      candidate._count.assignedLeads < least._count.assignedLeads ? candidate : least,
+    );
+    return this.assignTelecaller(tenantId, id, target.id, actorId);
   }
 
   async addFamilyMember(tenantId: string, contactId: string, dto: CreateFamilyMemberDto) {

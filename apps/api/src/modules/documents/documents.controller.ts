@@ -42,7 +42,15 @@ class UploadMetadataDto {
 }
 
 @ApiTags('documents')
-@Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER, Role.ASSISTANT)
+@Roles(
+  Role.FIRM_OWNER,
+  Role.LAWYER,
+  Role.CONSULTANT,
+  Role.CASE_MANAGER,
+  Role.TELECALLER,
+  Role.FILING_MANAGER,
+  Role.ASSISTANT,
+)
 @Controller('documents')
 export class DocumentsController {
   constructor(private readonly documents: DocumentsService) {}

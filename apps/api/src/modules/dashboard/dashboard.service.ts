@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { CaseStatus, ContactStatus, ContactType, RunStatus, TaskStatus } from '@prisma/client';
+import {
+  CaseStatus,
+  ContactStatus,
+  ContactType,
+  Role,
+  RunStatus,
+  TaskStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { MINUTES_SAVED_BY_ACTION } from '../workflows/workflow-engine.service';
 
@@ -38,7 +45,10 @@ export class DashboardService {
       db.contact.count({ where: { status: ContactStatus.LOST, updatedAt: { gte: monthAgo } } }),
       db.case.aggregate({ _sum: { feeQuotedCents: true } }),
       db.task.count({
-        where: { dueAt: { lt: new Date() }, status: { notIn: [TaskStatus.DONE, TaskStatus.CANCELED] } },
+        where: {
+          dueAt: { lt: new Date() },
+          status: { notIn: [TaskStatus.DONE, TaskStatus.CANCELED] },
+        },
       }),
       db.caseDeadline.findMany({
         where: { completedAt: null, dueAt: { lte: new Date(Date.now() + 14 * 86_400_000) } },
@@ -109,12 +119,118 @@ export class DashboardService {
     };
   }
 
+  /**
+   * Funnel view of the operating pipeline: where leads come from, how tele-callers
+   * are converting them, and how many files each stage of filing is holding.
+   */
+  async pipeline(tenantId: string) {
+    const db = this.prisma.forTenant(tenantId);
+    const monthAgo = new Date(Date.now() - MONTH_MS);
+
+    const [
+      bySource,
+      byStatus,
+      byFilingStage,
+      callsByOutcome,
+      consultations,
+      retainers,
+      telecallers,
+      offices,
+    ] = await Promise.all([
+      db.contact.groupBy({ by: ['leadSource'], _count: { _all: true } }),
+      db.contact.groupBy({ by: ['status'], _count: { _all: true } }),
+      db.case.groupBy({ by: ['filingStage'], _count: { _all: true } }),
+      db.callLog.groupBy({
+        by: ['outcome'],
+        _count: { _all: true },
+        where: { startedAt: { gte: monthAgo } },
+      }),
+      db.appointment.groupBy({
+        by: ['consultationType', 'paymentStatus'],
+        _count: { _all: true },
+        _sum: { feeCents: true },
+        where: { createdAt: { gte: monthAgo } },
+      }),
+      db.retainer.groupBy({ by: ['status'], _count: { _all: true } }),
+      this.prisma.user.findMany({
+        where: { tenantId, role: { in: [Role.TELECALLER, Role.ASSISTANT, Role.CONSULTANT] } },
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          _count: { select: { assignedLeads: true, callLogs: true } },
+        },
+      }),
+      db.office.findMany({
+        where: { active: true },
+        select: {
+          id: true,
+          name: true,
+          city: true,
+          _count: { select: { contacts: true, cases: true, users: true } },
+        },
+      }),
+    ]);
+
+    const converted = await db.contact.count({
+      where: { type: ContactType.CLIENT, updatedAt: { gte: monthAgo } },
+    });
+    const leadsThisMonth = await db.contact.count({
+      where: { type: ContactType.LEAD, createdAt: { gte: monthAgo } },
+    });
+
+    return {
+      leadsBySource: bySource.map((row) => ({ source: row.leadSource, count: row._count._all })),
+      leadsByStatus: byStatus.map((row) => ({ status: row.status, count: row._count._all })),
+      filingStages: byFilingStage.map((row) => ({
+        stage: row.filingStage,
+        count: row._count._all,
+      })),
+      calls: {
+        thisMonth: callsByOutcome.reduce((total, row) => total + (row._count?._all ?? 0), 0),
+        byOutcome: callsByOutcome.map((row) => ({
+          outcome: row.outcome,
+          count: row._count?._all ?? 0,
+        })),
+      },
+      consultations: consultations.map((row) => ({
+        consultationType: row.consultationType,
+        paymentStatus: row.paymentStatus,
+        count: row._count._all,
+        feeCents: row._sum.feeCents ?? 0,
+      })),
+      retainers: retainers.map((row) => ({ status: row.status, count: row._count._all })),
+      conversion: {
+        leadsThisMonth,
+        clientsThisMonth: converted,
+        rate: leadsThisMonth === 0 ? 0 : Math.round((converted / leadsThisMonth) * 100),
+      },
+      telecallers: telecallers.map((member) => ({
+        id: member.id,
+        name: `${member.firstName} ${member.lastName}`,
+        assignedLeads: member._count.assignedLeads,
+        calls: member._count.callLogs,
+      })),
+      offices: offices.map((office) => ({
+        id: office.id,
+        name: office.name,
+        city: office.city,
+        leads: office._count.contacts,
+        cases: office._count.cases,
+        staff: office._count.users,
+      })),
+    };
+  }
+
   /** Lawyer/consultant dashboard: my cases, my deadlines, my tasks. */
   async me(tenantId: string, userId: string) {
     const db = this.prisma.forTenant(tenantId);
     const [cases, deadlines, tasks, appointments] = await Promise.all([
       db.case.findMany({
-        where: { assignedToId: userId, status: { notIn: [CaseStatus.CLOSED, CaseStatus.WITHDRAWN] } },
+        where: {
+          assignedToId: userId,
+          status: { notIn: [CaseStatus.CLOSED, CaseStatus.WITHDRAWN] },
+        },
         orderBy: [{ priority: 'desc' }, { updatedAt: 'desc' }],
         take: 25,
         include: {
@@ -153,31 +269,45 @@ export class DashboardService {
     const db = this.prisma.forTenant(tenantId);
     const monthAgo = new Date(Date.now() - MONTH_MS);
 
-    const [runs, runsByStatus, workflows, automatedActivities, aiByFeature, auditByAction, activeUsers] =
-      await Promise.all([
-        db.workflowRun.count({ where: { startedAt: { gte: monthAgo } } }),
-        db.workflowRun.groupBy({ by: ['status'], _count: { _all: true } }),
-        db.workflow.findMany({
-          select: { id: true, name: true, enabled: true, runCount: true, lastRunAt: true, triggerType: true },
-          orderBy: { runCount: 'desc' },
-        }),
-        db.activity.findMany({
-          where: { actorLabel: { in: ['Automation', 'AI Assistant'] }, createdAt: { gte: monthAgo } },
-          select: { metadata: true, action: true },
-          take: 2000,
-        }),
-        db.aiInteraction.groupBy({
-          by: ['feature'],
-          _count: { _all: true },
-          _sum: { inputTokens: true, outputTokens: true },
-        }),
-        this.prisma.auditLog.groupBy({
-          by: ['action'],
-          where: { tenantId, createdAt: { gte: monthAgo } },
-          _count: { _all: true },
-        }),
-        this.prisma.user.count({ where: { tenantId, lastLoginAt: { gte: monthAgo } } }),
-      ]);
+    const [
+      runs,
+      runsByStatus,
+      workflows,
+      automatedActivities,
+      aiByFeature,
+      auditByAction,
+      activeUsers,
+    ] = await Promise.all([
+      db.workflowRun.count({ where: { startedAt: { gte: monthAgo } } }),
+      db.workflowRun.groupBy({ by: ['status'], _count: { _all: true } }),
+      db.workflow.findMany({
+        select: {
+          id: true,
+          name: true,
+          enabled: true,
+          runCount: true,
+          lastRunAt: true,
+          triggerType: true,
+        },
+        orderBy: { runCount: 'desc' },
+      }),
+      db.activity.findMany({
+        where: { actorLabel: { in: ['Automation', 'AI Assistant'] }, createdAt: { gte: monthAgo } },
+        select: { metadata: true, action: true },
+        take: 2000,
+      }),
+      db.aiInteraction.groupBy({
+        by: ['feature'],
+        _count: { _all: true },
+        _sum: { inputTokens: true, outputTokens: true },
+      }),
+      this.prisma.auditLog.groupBy({
+        by: ['action'],
+        where: { tenantId, createdAt: { gte: monthAgo } },
+        _count: { _all: true },
+      }),
+      this.prisma.user.count({ where: { tenantId, lastLoginAt: { gte: monthAgo } } }),
+    ]);
 
     const minutesSaved = automatedActivities.reduce((total, activity) => {
       const metadata = activity.metadata as { minutesSaved?: number } | null;
@@ -187,7 +317,8 @@ export class DashboardService {
       return total + (MINUTES_SAVED_BY_ACTION[activity.action.toUpperCase()] ?? 5);
     }, 0);
 
-    const succeeded = runsByStatus.find((row) => row.status === RunStatus.SUCCEEDED)?._count._all ?? 0;
+    const succeeded =
+      runsByStatus.find((row) => row.status === RunStatus.SUCCEEDED)?._count._all ?? 0;
     const failed = runsByStatus.find((row) => row.status === RunStatus.FAILED)?._count._all ?? 0;
 
     return {
@@ -195,7 +326,8 @@ export class DashboardService {
         runsLast30Days: runs,
         succeeded,
         failed,
-        successRate: succeeded + failed === 0 ? 100 : Math.round((succeeded / (succeeded + failed)) * 100),
+        successRate:
+          succeeded + failed === 0 ? 100 : Math.round((succeeded / (succeeded + failed)) * 100),
         automatedActions: automatedActivities.length,
         estimatedMinutesSaved: minutesSaved,
         estimatedHoursSaved: Math.round((minutesSaved / 60) * 10) / 10,

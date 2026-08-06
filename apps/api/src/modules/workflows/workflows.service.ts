@@ -18,7 +18,11 @@ export class WorkflowsService {
       orderBy: { createdAt: 'asc' },
       include: {
         _count: { select: { runs: true } },
-        runs: { orderBy: { startedAt: 'desc' }, take: 1, select: { status: true, startedAt: true } },
+        runs: {
+          orderBy: { startedAt: 'desc' },
+          take: 1,
+          select: { status: true, startedAt: true },
+        },
       },
     });
   }
@@ -94,7 +98,12 @@ export class WorkflowsService {
     if (!workflow) {
       throw new NotFoundException('Workflow not found');
     }
-    return this.engine.execute(id, { tenantId, type: workflow.triggerType, payload, actorId: null });
+    return this.engine.execute(id, {
+      tenantId,
+      type: workflow.triggerType,
+      payload,
+      actorId: null,
+    });
   }
 
   async runs(tenantId: string, params: { workflowId?: string; take?: number }) {
@@ -125,7 +134,9 @@ export class WorkflowsService {
     if (!template) {
       throw new NotFoundException('Template not found');
     }
-    const existing = await this.prisma.workflow.findFirst({ where: { tenantId, name: template.name } });
+    const existing = await this.prisma.workflow.findFirst({
+      where: { tenantId, name: template.name },
+    });
     const name = existing ? `${template.name} (copy)` : template.name;
     return this.prisma.forTenant(tenantId).workflow.create({
       data: {
@@ -191,7 +202,9 @@ export class WorkflowsService {
       if (node.type === 'action') {
         const action = (node.config as { action?: unknown }).action;
         if (typeof action !== 'string' || !ACTION_TYPES.includes(action as never)) {
-          throw new BadRequestException(`Node ${node.id} has an unsupported action: ${String(action)}`);
+          throw new BadRequestException(
+            `Node ${node.id} has an unsupported action: ${String(action)}`,
+          );
         }
       }
       if (node.type === 'condition') {

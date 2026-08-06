@@ -32,7 +32,15 @@ class SendMessageDto {
 }
 
 @ApiTags('communications')
-@Roles(Role.FIRM_OWNER, Role.LAWYER, Role.CONSULTANT, Role.CASE_MANAGER, Role.ASSISTANT)
+@Roles(
+  Role.FIRM_OWNER,
+  Role.LAWYER,
+  Role.CONSULTANT,
+  Role.CASE_MANAGER,
+  Role.TELECALLER,
+  Role.FILING_MANAGER,
+  Role.ASSISTANT,
+)
 @Controller('communications')
 export class CommunicationsController {
   constructor(private readonly communications: CommunicationsService) {}

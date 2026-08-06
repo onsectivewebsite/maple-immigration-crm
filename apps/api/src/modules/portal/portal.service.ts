@@ -127,7 +127,12 @@ export class PortalService {
     });
   }
 
-  async sendMessage(tenantId: string, contactId: string | null | undefined, body: string, caseId?: string) {
+  async sendMessage(
+    tenantId: string,
+    contactId: string | null | undefined,
+    body: string,
+    caseId?: string,
+  ) {
     const id = this.requireContact(contactId);
     return this.communications.receivePortalMessage(tenantId, id, body, caseId);
   }
@@ -135,7 +140,11 @@ export class PortalService {
   async tasks(tenantId: string, contactId?: string | null) {
     const id = this.requireContact(contactId);
     return this.prisma.forTenant(tenantId).task.findMany({
-      where: { contactId: id, status: { notIn: [TaskStatus.DONE, TaskStatus.CANCELED] }, clientVisible: true },
+      where: {
+        contactId: id,
+        status: { notIn: [TaskStatus.DONE, TaskStatus.CANCELED] },
+        clientVisible: true,
+      },
       orderBy: { dueAt: 'asc' },
       select: { id: true, title: true, description: true, dueAt: true, status: true },
     });

@@ -11,7 +11,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { ContactStatus, ContactType } from '@prisma/client';
+import { ContactStatus, ContactType, LeadSource } from '@prisma/client';
 
 export class CreateContactDto {
   @IsString()
@@ -67,6 +67,18 @@ export class CreateContactDto {
   @IsString()
   @Length(2, 60)
   source?: string;
+
+  @IsOptional()
+  @IsEnum(LeadSource)
+  leadSource?: LeadSource;
+
+  @IsOptional()
+  @IsString()
+  officeId?: string;
+
+  @IsOptional()
+  @IsString()
+  telecallerId?: string;
 
   @IsOptional()
   @IsString()
@@ -129,6 +141,18 @@ export class ListContactsQuery {
 
   @IsOptional()
   @IsString()
+  telecallerId?: string;
+
+  @IsOptional()
+  @IsString()
+  officeId?: string;
+
+  @IsOptional()
+  @IsEnum(LeadSource)
+  leadSource?: LeadSource;
+
+  @IsOptional()
+  @IsString()
   tag?: string;
 
   @IsOptional()
@@ -187,4 +211,9 @@ export class CreateNoteDto {
 export class PortalInviteDto {
   @IsEmail()
   email: string;
+}
+
+export class AssignTelecallerDto {
+  @IsString()
+  telecallerId: string;
 }

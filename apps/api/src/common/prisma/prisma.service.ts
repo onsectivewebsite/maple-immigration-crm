@@ -23,6 +23,9 @@ export const TENANT_OWNED_MODELS = [
   'Invoice',
   'AiInteraction',
   'Tag',
+  'Office',
+  'CallLog',
+  'Retainer',
 ] as const;
 
 const TENANT_MODEL_SET: ReadonlySet<string> = new Set(TENANT_OWNED_MODELS);
