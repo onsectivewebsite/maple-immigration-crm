@@ -45,7 +45,7 @@ export default function SignRetainerPage() {
     try {
       await api(`/retainers/public/${params.token}/sign`, {
         method: 'POST',
-        body: { signerName, agreed: true },
+        body: { signerName },
         auth: false,
       });
       setSigned(true);

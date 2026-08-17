@@ -23,7 +23,7 @@ interface CallStats {
 }
 
 export default function CallsPage() {
-  const calls = useApi<{ items: CallLog[]; total: number }>('/calls');
+  const calls = useApi<CallLog[]>('/calls');
   const stats = useApi<CallStats>('/calls/stats?days=30');
 
   return (
@@ -106,7 +106,7 @@ export default function CallsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {data.items.map((call) => (
+                  {data.map((call) => (
                     <tr key={call.id}>
                       <Td className="whitespace-nowrap">{formatDate(call.startedAt, true)}</Td>
                       <Td>

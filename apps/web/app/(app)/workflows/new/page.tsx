@@ -28,7 +28,7 @@ export default function NewWorkflowPage() {
     name: '',
     description: '',
     triggerType: 'LEAD_CREATED',
-    actionType: 'SEND_EMAIL',
+    action: 'SEND_EMAIL',
     subject: 'Thanks for contacting us',
     body: 'Hello {{contactName}},\n\nThank you for your enquiry. An advisor will be in touch shortly.',
   });
@@ -58,9 +58,9 @@ export default function NewWorkflowPage() {
               {
                 id: 'action-1',
                 type: 'action',
-                label: humanEnum(form.actionType),
+                label: humanEnum(form.action),
                 position: { x: 0, y: 120 },
-                config: { actionType: form.actionType, subject: form.subject, body: form.body },
+                config: { action: form.action, subject: form.subject, body: form.body },
               },
             ],
             edges: [{ id: 'edge-0', source: 'trigger', target: 'action-1' }],
@@ -126,8 +126,8 @@ export default function NewWorkflowPage() {
                 <Label htmlFor="action">First action</Label>
                 <Select
                   id="action"
-                  value={form.actionType}
-                  onChange={(event) => setForm({ ...form, actionType: event.target.value })}
+                  value={form.action}
+                  onChange={(event) => setForm({ ...form, action: event.target.value })}
                 >
                   {(metadata.data?.actions ?? []).map((action) => (
                     <option key={action} value={action}>

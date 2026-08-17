@@ -3,7 +3,7 @@
  * sessionStorage so a refresh survives a reload, and a 401 transparently
  * rotates the refresh token once before giving up.
  */
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 
 const ACCESS_KEY = 'maple.access';
 const REFRESH_KEY = 'maple.refresh';

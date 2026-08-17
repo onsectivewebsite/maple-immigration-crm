@@ -59,7 +59,7 @@ export default function WorkflowBuilderPage() {
         type: 'action',
         label: 'Send email',
         position: { x: 0, y: (current.length + 1) * 120 },
-        config: { actionType: 'SEND_EMAIL', subject: '', body: '' },
+        config: { action: 'SEND_EMAIL', subject: '', body: '' },
       },
     ]);
   }
@@ -157,10 +157,10 @@ export default function WorkflowBuilderPage() {
                     <div className="space-y-1">
                       <Label>Action</Label>
                       <Select
-                        value={String(node.config.actionType ?? '')}
+                        value={String(node.config.action ?? '')}
                         onChange={(event) =>
                           updateNode(node.id, {
-                            config: { ...node.config, actionType: event.target.value },
+                            config: { ...node.config, action: event.target.value },
                           })
                         }
                       >
@@ -174,7 +174,7 @@ export default function WorkflowBuilderPage() {
                   ) : null}
                   {node.type === 'action' &&
                   ['SEND_EMAIL', 'SEND_SMS', 'SEND_WHATSAPP'].includes(
-                    String(node.config.actionType),
+                    String(node.config.action),
                   ) ? (
                     <>
                       <div className="space-y-1 sm:col-span-2">
@@ -204,7 +204,7 @@ export default function WorkflowBuilderPage() {
                       </div>
                     </>
                   ) : null}
-                  {node.type === 'action' && node.config.actionType === 'CREATE_TASK' ? (
+                  {node.type === 'action' && node.config.action === 'CREATE_TASK' ? (
                     <>
                       <div className="space-y-1">
                         <Label>Task title</Label>
