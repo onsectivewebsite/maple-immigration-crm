@@ -89,7 +89,14 @@ export default function WorkflowBuilderPage() {
     try {
       const result = await api<{ status: string }>(`/workflows/${params.id}/test-run`, {
         method: 'POST',
-        body: { payload: { contactName: 'Test Lead', email: 'test@example.com' } },
+        body: {
+          payload: {
+            contactName: 'Test Lead',
+            email: 'test@example.com',
+            phone: '+15550000000',
+            whatsapp: '+15550000000',
+          },
+        },
       });
       setBanner(`Test run finished with status ${result.status}.`);
     } catch (cause) {

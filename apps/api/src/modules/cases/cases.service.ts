@@ -392,8 +392,13 @@ export class CasesService {
     if (!record) {
       throw new NotFoundException('Case not found');
     }
+    // Anything not yet supplied is chased again, so a follow-up reminder works
+    // on items that were already requested once.
     const missing = record.requirements.filter(
-      (requirement) => requirement.required && requirement.status === RequirementStatus.PENDING,
+      (requirement) =>
+        requirement.required &&
+        (requirement.status === RequirementStatus.PENDING ||
+          requirement.status === RequirementStatus.REQUESTED),
     );
     if (missing.length === 0) {
       return { requested: 0, items: [] as string[] };

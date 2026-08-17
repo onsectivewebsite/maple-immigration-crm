@@ -229,9 +229,16 @@ export class WorkflowEngineService implements OnModuleInit {
               : Channel.WHATSAPP;
         const body = this.interpolate(this.asString(config.body) ?? '', context);
         const subject = this.interpolate(this.asString(config.subject) ?? '', context) || undefined;
+        // Without a contact (e.g. a builder test run) fall back to the address
+        // carried on the event payload.
+        const to = contactId
+          ? undefined
+          : ((channel === Channel.EMAIL
+              ? this.asString(payload.email)
+              : (this.asString(payload.phone) ?? this.asString(payload.whatsapp))) ?? undefined);
         const communication = await this.communications.send(
           tenantId,
-          { channel, contactId, caseId, subject, body, automated: true },
+          { channel, contactId, caseId, to, subject, body, automated: true },
           null,
         );
         return { communicationId: communication.id, status: communication.status };

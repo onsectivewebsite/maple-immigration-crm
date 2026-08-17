@@ -94,7 +94,7 @@ export default function SettingsPage() {
 }
 
 function FirmSettings() {
-  const firm = useApi<Firm>('/tenants');
+  const firm = useApi<Firm>('/tenant');
   const { refreshUser } = useAuth();
   const [form, setForm] = useState({
     name: '',
@@ -124,7 +124,7 @@ function FirmSettings() {
     setBusy(true);
     setError(null);
     try {
-      await api('/tenants', {
+      await api('/tenant', {
         method: 'PATCH',
         body: {
           name: form.name,
