@@ -99,6 +99,8 @@ export class CasesService {
           },
         },
         assignedTo: { select: { id: true, firstName: true, lastName: true, role: true } },
+        filingManager: { select: { id: true, firstName: true, lastName: true, role: true } },
+        office: { select: { id: true, name: true } },
         deadlines: { orderBy: { dueAt: 'asc' } },
         requirements: {
           orderBy: [{ status: 'asc' }, { createdAt: 'asc' }],
