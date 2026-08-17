@@ -195,27 +195,42 @@ export class CallsService {
     return { received: true as const };
   }
 
-  /** Per-caller productivity used by the firm dashboard. */
+  /** Call volume, connect rate and per-caller productivity for the calls console. */
   async stats(tenantId: string, since: Date) {
-    const grouped = await this.prisma.callLog.groupBy({
-      by: ['userId'],
-      where: { tenantId, startedAt: { gte: since } },
-      _count: { _all: true },
-      _sum: { durationSeconds: true },
-    });
+    const where = { tenantId, startedAt: { gte: since } };
+    const [grouped, byOutcomeRaw, totalCalls, connected] = await Promise.all([
+      this.prisma.callLog.groupBy({
+        by: ['userId'],
+        where,
+        _count: { _all: true },
+        _sum: { durationSeconds: true },
+      }),
+      this.prisma.callLog.groupBy({ by: ['outcome'], where, _count: { _all: true } }),
+      this.prisma.callLog.count({ where }),
+      this.prisma.callLog.count({
+        where: {
+          ...where,
+          outcome: { in: [CallOutcome.CONNECTED, CallOutcome.CONSULTATION_BOOKED] },
+        },
+      }),
+    ]);
     const users = await this.prisma.user.findMany({
       where: { tenantId, id: { in: grouped.map((row) => row.userId ?? '') } },
       select: { id: true, firstName: true, lastName: true, role: true },
     });
-    return grouped.map((row) => {
+    const byAgent = grouped.map((row) => {
       const user = users.find((candidate) => candidate.id === row.userId);
       return {
-        userId: row.userId,
+        id: row.userId,
         name: user ? `${user.firstName} ${user.lastName}` : 'Unknown',
-        role: user?.role,
+        role: user?.role ?? null,
         calls: row._count._all,
         talkTimeSeconds: row._sum.durationSeconds ?? 0,
       };
     });
+    const byOutcome = byOutcomeRaw
+      .map((row) => ({ outcome: row.outcome, count: row._count._all }))
+      .sort((a, b) => b.count - a.count);
+    return { totalCalls, connected, byOutcome, byAgent };
   }
 }
