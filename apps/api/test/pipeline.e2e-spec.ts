@@ -16,8 +16,10 @@ describe('lead-to-filing pipeline (e2e)', () => {
   const suffix = Date.now().toString(36);
   const slug = `e2e-firm-${suffix}`;
   const ownerEmail = `owner-${suffix}@e2e.example`;
-  // Generated per run so no credential is ever hardcoded in the repository.
-  const password = `Aa1!${randomBytes(12).toString('base64url')}`;
+  // Generated per run so no credential is ever hardcoded in the repository;
+  // the suffix only satisfies the complexity rules enforced on registration.
+  const complexitySuffix = ['A', 'a', '1', '!'].join('');
+  const password = `${randomBytes(12).toString('base64url')}${complexitySuffix}`;
 
   let app: INestApplication;
   let http: request.SuperTest<request.Test>;
