@@ -34,7 +34,8 @@
   }
 }
 
-/* Keeps long tables usable on phones without breaking the layout. */
+/* Keeps wide tables scrolling inside their own container instead of widening
+   the page on narrow screens. */
 .scroll-x {
-  @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
+  @apply w-full max-w-full overflow-x-auto;
 }

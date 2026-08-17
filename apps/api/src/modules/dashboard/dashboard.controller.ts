@@ -12,6 +12,7 @@ import { CurrentUser, Roles, TenantId, AuthUser } from '../../common/decorators'
   Role.CONSULTANT,
   Role.CASE_MANAGER,
   Role.FILING_MANAGER,
+  Role.TELECALLER,
   Role.ASSISTANT,
 )
 @Controller('dashboard')
