@@ -56,7 +56,9 @@ interface Subscription {
   invoices: {
     id: string;
     number: string | null;
-    amountCents: number;
+    amountDueCents: number;
+    amountPaidCents: number;
+    currency: string;
     status: string;
     createdAt: string;
   }[];
@@ -66,6 +68,10 @@ const TABS = ['Firm', 'Offices', 'Team', 'Billing'] as const;
 
 export default function SettingsPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Firm');
+  const firm = useApi<Firm>('/tenant');
+  const solo = firm.data?.soloPractitioner ?? false;
+  const tabs = TABS.filter((value) => value !== 'Team' || !solo);
+  const active = tabs.includes(tab) ? tab : 'Firm';
 
   return (
     <>
@@ -74,21 +80,21 @@ export default function SettingsPage() {
         description="Firm profile, offices, team and per-seat billing."
       />
       <div className="mb-4 flex gap-2 overflow-x-auto">
-        {TABS.map((value) => (
+        {tabs.map((value) => (
           <Button
             key={value}
             size="sm"
-            variant={tab === value ? 'default' : 'outline'}
+            variant={active === value ? 'default' : 'outline'}
             onClick={() => setTab(value)}
           >
             {value}
           </Button>
         ))}
       </div>
-      {tab === 'Firm' ? <FirmSettings /> : null}
-      {tab === 'Offices' ? <OfficeSettings /> : null}
-      {tab === 'Team' ? <TeamSettings /> : null}
-      {tab === 'Billing' ? <BillingSettings /> : null}
+      {active === 'Firm' ? <FirmSettings /> : null}
+      {active === 'Offices' ? <OfficeSettings /> : null}
+      {active === 'Team' ? <TeamSettings /> : null}
+      {active === 'Billing' ? <BillingSettings /> : null}
     </>
   );
 }
@@ -633,7 +639,7 @@ function BillingSettings() {
                     {data.invoices.map((invoice) => (
                       <tr key={invoice.id}>
                         <Td>{invoice.number ?? invoice.id.slice(0, 8)}</Td>
-                        <Td>{formatMoney(invoice.amountCents)}</Td>
+                        <Td>{formatMoney(invoice.amountDueCents)}</Td>
                         <Td>
                           <StatusBadge value={invoice.status} />
                         </Td>

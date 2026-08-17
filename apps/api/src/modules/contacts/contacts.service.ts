@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { ContactStatus, ContactType, Prisma, Role, TriggerType, UserStatus } from '@prisma/client';
 import { randomBytes } from 'crypto';
@@ -53,6 +54,7 @@ export class ContactsService {
     private readonly events: DomainEventsService,
     private readonly numbering: NumberingService,
     private readonly jwt: JwtService,
+    private readonly config: ConfigService,
   ) {}
 
   async list(tenantId: string, query: ListContactsQuery) {
@@ -483,7 +485,13 @@ export class ContactsService {
       action: 'portal_invited',
       summary: `Client portal invitation sent to ${portalEmail}`,
     });
-    return { userId: user.id, email: portalEmail, inviteToken };
+    const origin = this.config.get<string>('webOrigin') ?? 'http://localhost:3000';
+    return {
+      userId: user.id,
+      email: portalEmail,
+      inviteToken,
+      inviteUrl: `${origin}/invite/${inviteToken}`,
+    };
   }
 
   /** PIPEDA subject-access export. */

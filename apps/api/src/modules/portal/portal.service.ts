@@ -64,7 +64,7 @@ export class PortalService {
         summary: record.summary,
         assignedTo: record.assignedTo,
         deadlines: record.deadlines,
-        outstanding: record.requirements.filter(
+        outstandingRequirements: record.requirements.filter(
           (requirement) => !isRequirementSatisfied(requirement.status),
         ),
         completed: record.requirements.filter((requirement) =>

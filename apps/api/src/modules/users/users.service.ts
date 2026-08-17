@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Role, UserStatus } from '@prisma/client';
 import { randomBytes } from 'crypto';
@@ -36,6 +37,7 @@ export class UsersService {
     private readonly jwt: JwtService,
     private readonly audit: AuditService,
     private readonly billing: BillingService,
+    private readonly config: ConfigService,
   ) {}
 
   async list(tenantId: string) {
@@ -98,7 +100,8 @@ export class UsersService {
       tenantId,
       metadata: { role: dto.role },
     });
-    return { user, inviteToken };
+    const origin = this.config.get<string>('webOrigin') ?? 'http://localhost:3000';
+    return { user, inviteToken, inviteUrl: `${origin}/invite/${inviteToken}` };
   }
 
   async acceptInvite(token: string, password: string) {
