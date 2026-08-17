@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { randomBytes } from 'node:crypto';
 import { PrismaClient, Role, UserStatus } from '@prisma/client';
 import { hash } from 'bcryptjs';
 import request from 'supertest';
@@ -15,7 +16,8 @@ describe('lead-to-filing pipeline (e2e)', () => {
   const suffix = Date.now().toString(36);
   const slug = `e2e-firm-${suffix}`;
   const ownerEmail = `owner-${suffix}@e2e.example`;
-  const password = 'E2eTestPassw0rd!';
+  // Generated per run so no credential is ever hardcoded in the repository.
+  const password = `Aa1!${randomBytes(12).toString('base64url')}`;
 
   let app: INestApplication;
   let http: request.SuperTest<request.Test>;

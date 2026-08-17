@@ -95,6 +95,8 @@ export class ContactsService {
       where: { id },
       include: {
         owner: { select: { id: true, firstName: true, lastName: true } },
+        telecaller: { select: { id: true, firstName: true, lastName: true, email: true } },
+        office: { select: { id: true, name: true } },
         tags: true,
         familyMembers: { orderBy: { createdAt: 'asc' } },
         cases: {
@@ -143,27 +145,32 @@ export class ContactsService {
     const { tags, inquiry, ...rest } = dto;
     const db = this.prisma.forTenant(tenantId);
     const isClient = (dto.type ?? ContactType.LEAD) === ContactType.CLIENT;
-    const contact = await db.contact.create({
-      data: {
-        ...rest,
-        tenantId,
-        dateOfBirth: rest.dateOfBirth ? new Date(rest.dateOfBirth) : undefined,
-        intakeAnswers: inquiry ? { inquiry } : undefined,
-        leadNumber: await this.numbering.leadNumber(tenantId),
-        clientNumber: isClient ? await this.numbering.clientNumber(tenantId) : undefined,
-        assignedAt: dto.telecallerId ? new Date() : undefined,
-        lastActivityAt: new Date(),
-        tags: tags?.length
-          ? {
-              connectOrCreate: tags.map((name) => ({
-                where: { tenantId_name: { tenantId, name } },
-                create: { tenantId, name },
-              })),
-            }
-          : undefined,
-      },
-      include: { tags: true },
-    });
+    const contact = await this.numbering.withNumbers(
+      tenantId,
+      { client: isClient },
+      (leadNumber, clientNumber) =>
+        db.contact.create({
+          data: {
+            ...rest,
+            tenantId,
+            dateOfBirth: rest.dateOfBirth ? new Date(rest.dateOfBirth) : undefined,
+            intakeAnswers: inquiry ? { inquiry } : undefined,
+            leadNumber,
+            clientNumber,
+            assignedAt: dto.telecallerId ? new Date() : undefined,
+            lastActivityAt: new Date(),
+            tags: tags?.length
+              ? {
+                  connectOrCreate: tags.map((name) => ({
+                    where: { tenantId_name: { tenantId, name } },
+                    create: { tenantId, name },
+                  })),
+                }
+              : undefined,
+          },
+          include: { tags: true },
+        }),
+    );
 
     await this.activity.log({
       tenantId,

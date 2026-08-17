@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
-import { CalendarPlus, FileSignature, PhoneCall, Sparkles, UserCheck } from 'lucide-react';
+import { CalendarPlus, FileSignature, KeyRound, PhoneCall, Sparkles, UserCheck } from 'lucide-react';
 import { PageHeader } from '@/components/app-shell';
 import { AsyncSection, useApi } from '@/components/data';
 import { api } from '@/lib/api';
@@ -104,6 +104,22 @@ export default function LeadDetailPage() {
                   <Button variant="outline" onClick={() => setDialog('consult')}>
                     <CalendarPlus className="h-4 w-4" /> Consultation
                   </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      void run(async () => {
+                        const invite = await api<{ inviteUrl?: string }>(
+                          `/contacts/${id}/portal-invite`,
+                          { method: 'POST', body: {} },
+                        );
+                        return invite.inviteUrl
+                          ? `Portal invitation ready: ${invite.inviteUrl}`
+                          : 'Portal invitation emailed to the client.';
+                      })
+                    }
+                  >
+                    <KeyRound className="h-4 w-4" /> Portal access
+                  </Button>
                   <Button onClick={() => setDialog('retainer')}>
                     <FileSignature className="h-4 w-4" /> Retainer
                   </Button>
@@ -112,7 +128,7 @@ export default function LeadDetailPage() {
             />
 
             {banner ? (
-              <p className="mb-4 rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              <p className="mb-4 break-all rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
                 {banner}
               </p>
             ) : null}

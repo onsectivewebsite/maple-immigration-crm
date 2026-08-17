@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api, tokens } from '@/lib/api';
 import { useAuth } from '@/components/auth-provider';
+import type { LoginResponse } from '@/lib/types';
 import {
   Button,
   Card,
@@ -43,12 +44,15 @@ export default function RegisterPage() {
     setBusy(true);
     setError(null);
     try {
-      const result = await api<{ accessToken: string; refreshToken: string }>('/auth/register', {
+      const result = await api<LoginResponse>('/auth/register', {
         method: 'POST',
         body: form,
         auth: false,
       });
-      tokens.set(result.accessToken, result.refreshToken);
+      if (!result.tokens) {
+        throw new Error('Sign-up did not return a session');
+      }
+      tokens.set(result.tokens.accessToken, result.tokens.refreshToken);
       await refreshUser();
       router.push('/dashboard');
     } catch (cause) {

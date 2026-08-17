@@ -52,8 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: { email, password },
       auth: false,
     });
-    if (result.accessToken && result.refreshToken) {
-      tokens.set(result.accessToken, result.refreshToken);
+    if (result.tokens) {
+      tokens.set(result.tokens.accessToken, result.tokens.refreshToken);
       setUser(result.user ?? null);
     }
     return result;
@@ -65,8 +65,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       body: { challengeToken, code },
       auth: false,
     });
-    if (result.accessToken && result.refreshToken) {
-      tokens.set(result.accessToken, result.refreshToken);
+    if (result.tokens) {
+      tokens.set(result.tokens.accessToken, result.tokens.refreshToken);
       setUser(result.user ?? null);
     }
   }, []);

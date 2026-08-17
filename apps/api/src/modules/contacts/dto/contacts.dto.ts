@@ -209,8 +209,10 @@ export class CreateNoteDto {
 }
 
 export class PortalInviteDto {
+  /** Defaults to the contact's own email address. */
+  @IsOptional()
   @IsEmail()
-  email: string;
+  email?: string;
 }
 
 export class AssignTelecallerDto {

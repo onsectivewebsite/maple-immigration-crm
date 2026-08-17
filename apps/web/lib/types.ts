@@ -20,11 +20,16 @@ export interface AuthUser {
   tenant?: { id: string; name: string; slug: string; soloPractitioner: boolean } | null;
 }
 
+export interface TokenPair {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+}
+
 export interface LoginResponse {
   mfaRequired: boolean;
   challengeToken?: string;
-  accessToken?: string;
-  refreshToken?: string;
+  tokens?: TokenPair;
   user?: AuthUser;
 }
 

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -28,4 +29,39 @@ export class NumberingService {
     const value = await this.next(tenantId, 'client');
     return `CL-${String(value).padStart(6, '0')}`;
   }
+
+  /**
+   * Runs `create` with freshly issued numbers, re-issuing them if the row hits
+   * the unique constraint — a counter can lag behind imported or seeded rows,
+   * and that must never surface as a 500.
+   */
+  async withNumbers<T>(
+    tenantId: string,
+    options: { client: boolean },
+    create: (leadNumber: string, clientNumber: string | undefined) => Promise<T>,
+  ): Promise<T> {
+    const attempts = 25;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      const leadNumber = await this.leadNumber(tenantId);
+      const clientNumber = options.client ? await this.clientNumber(tenantId) : undefined;
+      try {
+        return await create(leadNumber, clientNumber);
+      } catch (error) {
+        if (!isNumberCollision(error) || attempt === attempts - 1) {
+          throw error;
+        }
+      }
+    }
+    /* istanbul ignore next -- loop above either returns or throws */
+    throw new Error('Unable to issue a unique contact number');
+  }
+}
+
+function isNumberCollision(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return false;
+  }
+  const target = (error.meta as { target?: string[] | string } | undefined)?.target;
+  const fields = Array.isArray(target) ? target.join(',') : (target ?? '');
+  return fields.includes('leadNumber') || fields.includes('clientNumber');
 }

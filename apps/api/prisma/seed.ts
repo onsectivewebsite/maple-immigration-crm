@@ -33,6 +33,32 @@ import { WORKFLOW_TEMPLATES } from '../src/modules/workflows/workflow-templates'
 const prisma = new PrismaClient();
 const DEMO_PASSWORD = process.env.SEED_PASSWORD ?? 'MapleDemo!2024';
 
+/**
+ * Sets a tenant counter to the highest number already present on contacts so
+ * `NumberingService` continues the sequence instead of restarting from 1.
+ */
+async function syncCounter(
+  tenantId: string,
+  counter: 'lead' | 'client',
+  field: 'leadNumber' | 'clientNumber',
+  prefix: string,
+) {
+  const contacts = await prisma.contact.findMany({
+    where: { tenantId, [field]: { startsWith: prefix } },
+    select: { [field]: true },
+  });
+  const highest = contacts.reduce((max, row) => {
+    const value = Number.parseInt(String(row[field as keyof typeof row]).slice(prefix.length), 10);
+    return Number.isFinite(value) && value > max ? value : max;
+  }, 0);
+  if (highest === 0) return;
+  await prisma.tenantCounter.upsert({
+    where: { tenantId_name: { tenantId, name: counter } },
+    create: { tenantId, name: counter, value: highest },
+    update: { value: highest },
+  });
+}
+
 async function main() {
   const passwordHash = await hash(DEMO_PASSWORD, 12);
 
@@ -414,6 +440,11 @@ async function main() {
       },
     });
   }
+
+  // Advance the tenant counters past the seeded numbers so the first lead or
+  // client created through the API cannot collide with seeded rows.
+  await syncCounter(tenant.id, 'lead', 'leadNumber', 'LEAD-');
+  await syncCounter(tenant.id, 'client', 'clientNumber', 'CL-');
 
   console.log(`Seeded ${tenant.name}`);
   console.log(`  Sign in: owner@maplelaw.example / ${DEMO_PASSWORD}`);
