@@ -27,11 +27,11 @@ helmet → CORS → body parsers (raw body kept for Stripe) → ThrottlerGuard
 | `POST` | `/api/auth/register` | Firm sign-up (creates tenant + owner) |
 | `POST` | `/api/auth/login`, `/api/auth/mfa/verify`, `/api/auth/refresh` | Session establishment |
 | `POST` | `/api/public/leads/:tenantSlug` | Website / social / walk-in form capture |
-| `GET`/`POST` | `/api/public/leads/meta/:tenantSlug` | Meta lead-ads webhook verify + ingest |
-| `POST` | `/api/public/leads/whatsapp/:tenantSlug` | WhatsApp inbound message ingest |
+| `GET`/`POST` | `/api/public/leads/meta/:tenantSlug` | Meta lead-ads webhook: `hub.verify_token` handshake + `X-Hub-Signature-256` verified ingest |
+| `POST` | `/api/public/leads/whatsapp/:tenantSlug` | WhatsApp inbound message ingest (`X-Twilio-Signature` verified) |
 | `GET`/`POST` | `/api/retainers/public/:token[/sign]` | Tokenised retainer view and e-signature |
 | `POST` | `/api/billing/webhook` | Stripe webhook (signature verified against raw body) |
-| `POST` | `/api/calls/twilio/status` | Twilio call status callback |
+| `POST` | `/api/calls/provider-status` | Twilio call status callback (`X-Twilio-Signature` verified) |
 | `GET` | `/api/health` | Liveness + database probe |
 
 ## Authenticated resource map

@@ -32,7 +32,12 @@ Optional integrations degrade gracefully to simulation/no-op so the product is f
 them: `ANTHROPIC_API_KEY` (falls back to deterministic rules), `STRIPE_SECRET_KEY` +
 `STRIPE_WEBHOOK_SECRET` (falls back to simulated subscriptions), `TWILIO_*` (calls and SMS are simulated
 and still logged), `S3_*` (local storage), SMTP/`RESEND_API_KEY` (messages are recorded, not sent),
-`META_VERIFY_TOKEN` (Meta webhook handshake).
+`META_VERIFY_TOKEN` (Meta webhook handshake). Two of these double as webhook
+authentication once set: `TWILIO_AUTH_TOKEN` verifies `X-Twilio-Signature` and
+`META_APP_SECRET` verifies `X-Hub-Signature-256`, so both are required in
+production — with `NODE_ENV=production` the provider endpoints reject traffic they
+cannot verify. Set `PUBLIC_API_URL` when the API sits behind a proxy so the URL
+Twilio signed can be reconstructed.
 
 ## Migrations
 

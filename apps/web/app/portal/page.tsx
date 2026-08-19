@@ -23,7 +23,8 @@ import {
 import { formatDate, humanEnum, relativeDays } from '@/lib/utils';
 
 interface Overview {
-  contact: { firstName: string; lastName: string; clientNumber: string | null };
+  firm: { name: string };
+  client: { firstName: string; lastName: string; clientNumber: string | null };
   cases: {
     id: string;
     fileNumber: string;
@@ -32,7 +33,6 @@ interface Overview {
     filingStage: string;
     outstandingRequirements: { id: string; name: string; status: string; dueAt: string | null }[];
   }[];
-  appointments: { id: string; title: string; startsAt: string }[];
 }
 
 interface PortalDocument {

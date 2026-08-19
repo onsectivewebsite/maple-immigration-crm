@@ -6,6 +6,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { configuration } from './common/config/configuration';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { CryptoModule } from './common/crypto/crypto.module';
+import { WebhooksModule } from './common/webhooks/webhooks.module';
 import { TenantModule } from './common/tenant/tenant.module';
 import { AuditModule } from './common/audit/audit.module';
 import { EventsModule } from './common/events/events.module';
@@ -43,6 +44,7 @@ import { LeadsModule } from './modules/leads/leads.module';
     ScheduleModule.forRoot(),
     PrismaModule,
     CryptoModule,
+    WebhooksModule,
     TenantModule,
     AuditModule,
     EventsModule,

@@ -54,6 +54,7 @@ export class PortalService {
         firstName: contact.firstName,
         lastName: contact.lastName,
         email: contact.email,
+        clientNumber: contact.clientNumber,
         familyMembers: contact.familyMembers,
       },
       cases: contact.cases.map((record) => ({
@@ -61,6 +62,7 @@ export class PortalService {
         fileNumber: record.fileNumber,
         caseType: record.caseType,
         status: record.status,
+        filingStage: record.filingStage,
         summary: record.summary,
         assignedTo: record.assignedTo,
         deadlines: record.deadlines,
