@@ -14,8 +14,9 @@ for how to run it.
 
 ```bash
 npm install
-docker compose up -d postgres
+cp .env.example .env            # docker-compose credentials (no defaults are baked in)
 cp apps/api/.env.example apps/api/.env
+docker compose up -d postgres
 npm run db:push --workspace=@maple/api
 npm run db:seed --workspace=@maple/api
 npm run dev

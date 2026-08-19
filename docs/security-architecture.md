@@ -89,6 +89,11 @@ Three layers:
 - Helmet: CSP, frame-ancestors none, referrer-policy, no-sniff.
 - CORS restricted to the configured web origin, credentials allowed.
 - Stripe webhooks verified with signing secret over the raw body.
+- Meta lead-ads webhooks verified with `X-Hub-Signature-256` (HMAC-SHA256 of the raw
+  body with `META_APP_SECRET`); Twilio callbacks with `X-Twilio-Signature`
+  (HMAC-SHA1 of the absolute URL plus sorted form parameters with the auth token).
+  Comparisons are constant time, and with `NODE_ENV=production` an unconfigured
+  provider secret rejects the request instead of trusting it.
 - Rate limiting via `@nestjs/throttler`; auth endpoints have a dedicated tighter bucket.
 - Upload restrictions: extension/MIME allowlist, 50 MB cap, checksum stored, AV scan hook.
 - Dependency and secret scanning in CI (`npm audit`, gitleaks-style pre-commit check).

@@ -1,0 +1,27 @@
+{
+  "name": "maple-immigration-crm",
+  "private": true,
+  "version": "0.1.0",
+  "description": "AI-powered CRM and workflow automation SaaS for Canadian immigration law firms",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace=@maple/api & npm run dev --workspace=@maple/web",
+    "build": "npm run build --workspace=@maple/api && npm run build --workspace=@maple/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:generate": "npm run db:generate --workspace=@maple/api",
+    "db:migrate": "npm run db:migrate --workspace=@maple/api",
+    "db:seed": "npm run db:seed --workspace=@maple/api"
+  },
+  "devDependencies": {
+    "prettier": "3.3.3",
+    "typescript": "5.5.4"
+  }
+}
